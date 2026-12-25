@@ -1,0 +1,98 @@
+[
+ {
+  "request": "Merhaba, nasılsın?",
+  "agent": null
+ },
+ {
+  "request": "Bugün hangi işlerim var?",
+  "agent": null
+ },
+ {
+  "request": "Bu ekipte kimler var, ne işe yarıyorsunuz?",
+  "agent": null
+ },
+ {
+  "request": "Sence sabah mı akşam mı çalışmak daha verimli?",
+  "agent": null
+ },
+ {
+  "request": "Teşekkürler, bu kadar yeter.",
+  "agent": null
+ },
+ {
+  "request": "Damla sulamanın su tasarrufu üzerine akademik çalışmalar ne diyor?",
+  "agent": "spyglass"
+ },
+ {
+  "request": "Uzaktan çalışmanın verimliliğe etkisi hakkında makale bul.",
+  "agent": "spyglass"
+ },
+ {
+  "request": "Kahvenin uyku üzerindeki etkisini araştır, kaynak göster.",
+  "agent": "spyglass"
+ },
+ {
+  "request": "Find studies on retrieval augmented generation evaluation.",
+  "agent": "spyglass"
+ },
+ {
+  "request": "Küçük dil modelleri büyüklerin yerini alabilir mi? Literatüre bak.",
+  "agent": "spyglass"
+ },
+ {
+  "request": "Yüklediğim sözleşmede teslim tarihi ne yazıyor?",
+  "agent": "logbook"
+ },
+ {
+  "request": "Belgelerimde bütçeyle ilgili ne var?",
+  "agent": "logbook"
+ },
+ {
+  "request": "What did we decide about the budget earlier?",
+  "agent": "logbook"
+ },
+ {
+  "request": "Notlarımda sera projesiyle ilgili neler var?",
+  "agent": "logbook"
+ },
+ {
+  "request": "Müşteriye toplantının ertelendiğini bildiren kısa bir e-posta yaz.",
+  "agent": "quill"
+ },
+ {
+  "request": "Ekip için bir sayfalık yaz izni duyurusu hazırla.",
+  "agent": "quill"
+ },
+ {
+  "request": "Write a short announcement about the new office hours.",
+  "agent": "quill"
+ },
+ {
+  "request": "Bu ay yaptıklarımızı anlatan kısa bir rapor yaz.",
+  "agent": "quill"
+ },
+ {
+  "request": "Yeni web sitesini yayına almak için adımları ve tarihleri çıkar.",
+  "agent": "almanac"
+ },
+ {
+  "request": "Taşınma işini görevlere böl.",
+  "agent": "almanac"
+ },
+ {
+  "request": "Plan the steps for a small workshop next month.",
+  "agent": "almanac"
+ },
+ {
+  "request": "3 kişi 4 ay çalışırsa, kişi başı aylık 45.000 TL ile toplam maliyet ne olur?",
+  "agent": "divider"
+ },
+ {
+  "request": "850.000 TL bütçenin yüzde 20'si ne kadar eder?",
+  "agent": "divider"
+ },
+ {
+  "request": "If a task takes 6 hours and we have 14 of them, how many 8-hour days is that?",
+  "agent": "divider"
+ }
+]

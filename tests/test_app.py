@@ -1,0 +1,309 @@
+from io import BytesIO
+
+import pytest
+from docx import Document
+
+from agent_crew.settings import Settings
+from agent_crew.web import create_app
+
+
+def test_captain_answers_small_talk_alone(page):
+    chat = page.chat("Selam")
+    assert [m["text"] for m in chat["messages"]] == ["Selam", "Merhaba!"]
+    assert chat["messages"][1]["agents"] == ["compass"] and not chat["busy"]
+
+
+def test_researcher_answers_with_a_source_and_every_step_is_kept(page):
+    reply = page.chat("Damla sulama su tasarrufu sağlar mı?", ("spyglass", "Kanıt bul"))["messages"][1]
+    assert reply["sources"][0]["title"] == "Drip irrigation" and reply["warnings"] == []
+    run = page.wait()
+    assert [step["agent"] for step in run["steps"]] == ["compass", "spyglass", "lens", "seal"]
+    assert run["steps"][0]["sent"] == ["spyglass"] and {step["state"] for step in run["steps"]} == {"done"}
+
+
+def test_critic_sends_the_work_back_only_once(page):
+    page.model.answers["Check the work against"] = '{"verdict": "redo", "note": "Yılı yaz."}'
+    page.chat("Kanıt?", ("spyglass", "Bul"))
+    assert [s["agent"] for s in page.wait()["steps"]] == ["compass", "spyglass", "lens", "spyglass", "seal"]
+
+
+def test_redo_replaces_the_first_draft_and_its_proposal(page):
+    page.model.answers["Check the work against"] = '{"verdict": "redo", "note": "Kısalt."}'
+    page.model.answers["Write the requested text"] = ["# İlk", "# İkinci"]
+    page.chat("Duyuru yaz", ("quill", "Yaz"))
+    assert [item["title"] for item in page.call("GET", "/approvals")] == ["İkinci"]
+    assert "Kısalt." in page.model.asked("Write the requested text")[1]
+
+
+def test_later_agents_see_earlier_work_and_the_captain_combines(page):
+    reply = page.chat("Araştır ve planla", ("spyglass", "Bul"), ("almanac", "Planla"))["messages"][1]
+    assert reply["text"] == "Birleşik cevap [1]." and len(reply["approvals"]) == 2
+    assert "yüzde 32" in page.model.asked("Break the work into")[0]
+
+
+def test_unknown_repeated_and_inactive_agents_are_left_out_of_the_plan(page):
+    page.call("PUT", "/crew/quill", active=False, note="")
+    page.chat("5 x 3", ("ghost", "a"), ("quill", "b"), ("divider", "c"), ("divider", "d"))
+    assert page.wait()["steps"][0]["sent"] == ["divider"]
+    assert "quill" not in next(system for system, _ in page.model.seen if "Decide who" in system)
+
+
+def test_numbers_come_from_code(page):
+    reply = page.chat("3 tane 1250,50 TL", ("divider", "Hesapla"))["messages"][1]
+    assert "3.751,5" in reply["text"] and reply["warnings"] == []
+
+
+def test_archivist_says_so_when_nothing_is_there(page):
+    reply = page.chat("Belgemde ne var?", ("logbook", "Bak"))["messages"][1]
+    assert "bir şey yok" in reply["text"] and not page.model.asked("Do the task.")
+
+
+def test_archivist_reads_documents_and_memory(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.call("POST", "/memory", 201, text="Bütçe 900 TL")
+    reply = page.chat("Sera alanı nedir?", ("logbook", "Bak"))["messages"][1]
+    assert reply["sources"][0]["title"] == "not.txt" and "Bütçe 900 TL" in page.model.asked("Do the task.")[0]
+
+
+def test_a_failed_search_is_reported_not_hidden(page):
+    page.found = []
+    assert "bulunamadı" in page.chat("x", ("spyglass", "y"))["messages"][1]["text"]
+
+
+def test_a_model_error_is_shown_in_the_chat(page):
+    page.model.answers["Answer the user directly"] = ""
+    chat = page.chat("Selam")
+    assert chat["messages"][1]["error"]["tr"] == "Model boş cevap verdi." and page.wait()["state"] == "failed"
+
+
+def test_the_users_note_reaches_only_that_agent(page):
+    page.call("PUT", "/crew/quill", active=True, note="Resmî yaz.")
+    page.chat("Duyuru", ("quill", "Yaz"))
+    assert [("Resmî yaz." in system) for system, _ in page.model.seen] == [False, True, False]
+
+
+def test_nothing_is_created_before_the_user_says_yes(page):
+    page.chat("Planla", ("almanac", "Planla"))
+    assert page.call("GET", "/tasks") == []
+    first, second = page.call("GET", "/approvals")
+    page.call("POST", f"/approvals/{first['id']}", accept=True, title="Yeni ad")
+    page.call("POST", f"/approvals/{second['id']}", accept=False)
+    assert [task["title"] for task in page.call("GET", "/tasks")] == ["Yeni ad"]
+    page.call("POST", f"/approvals/{first['id']}", 422, accept=True)
+    assert len(page.call("GET", "/tasks")) == 1
+
+
+def test_an_approved_draft_becomes_a_searchable_document(page):
+    page.chat("Duyuru", ("quill", "Yaz"))
+    page.call("POST", f"/approvals/{page.call('GET', '/approvals')[0]['id']}", accept=True)
+    document = page.call("GET", "/library")[0]
+    assert document["name"] == "Duyuru.md" and page.call("GET", f"/library/{document['id']}")["text"].startswith(
+        "# Duyuru"
+    )
+    word = page.call("GET", f"/library/{document['id']}/docx")
+    assert Document(BytesIO(word.content)).paragraphs[0].text == "Duyuru"
+
+
+def hold_meeting(page, **body):
+    sent = page.call("POST", "/meetings", 202, language="tr", **body)
+    page.wait()
+    return page.call("GET", f"/meetings/{sent['meeting']}")
+
+
+def test_a_meeting_goes_through_all_stages(page):
+    meeting = hold_meeting(page, topic="Su", members=["lens", "spyglass", "divider"])
+    assert meeting["state"] == "done" and meeting["agenda"] == ["Su tasarrufu", "Bütçe"]
+    assert [line["agent"] for line in meeting["lines"]] == ["spyglass", "divider", "lens"]
+    assert [(job["agent"], bool(job["result"])) for job in meeting["jobs"]] == [("spyglass", True)]
+    assert meeting["summary"] == "- Makale bulundu." and len(meeting["sources"]) == 1
+    text = "\n".join(
+        p.text for p in Document(BytesIO(page.call("GET", f"/meetings/{meeting['id']}/docx").content)).paragraphs
+    )
+    assert "Mercek: En zayıf nokta ölçüm." in text and "Drip irrigation" in text
+
+
+def test_a_decision_is_remembered_and_reaches_the_next_meeting(page):
+    hold_meeting(page, topic="Su")
+    item = page.call("GET", "/approvals")[0]
+    assert item["kind"] == "decision" and page.call("GET", "/meetings")[0]["waiting"] == 1
+    page.call("POST", f"/approvals/{item['id']}", accept=False)
+    hold_meeting(page)
+    assert "Karar: Bütçe artırılsın mı? Reddedildi." in page.model.asked("You open a crew meeting")[1]
+
+
+def test_the_user_can_speak_during_a_meeting_and_stop_it(page):
+    page.model.gate.clear()
+    sent = page.call("POST", "/meetings", 202, topic="Su", language="tr")
+    page.call("POST", f"/meetings/{sent['meeting']}/notes", 201, text="Bütçe 900 TL")
+    page.call("DELETE", f"/meetings/{sent['meeting']}", 422)
+    page.call("POST", f"/runs/{sent['run']}/stop", 204)
+    page.model.gate.set()
+    assert page.wait()["state"] == "stopped"
+    meeting = page.call("GET", f"/meetings/{sent['meeting']}")
+    assert meeting["state"] == "stopped" and meeting["lines"][0] == {"agent": "user", "text": "Bütçe 900 TL"}
+    page.call("POST", f"/meetings/{sent['meeting']}/notes", 422, text="geç")
+    page.call("DELETE", f"/meetings/{sent['meeting']}", 204)
+
+
+def test_a_meeting_needs_two_agents(page):
+    page.call("POST", "/meetings", 422, members=["lens"])
+
+
+def test_an_agent_does_its_task(page):
+    task = page.call("POST", "/tasks", 201, title="Makale bul", owner="spyglass")
+    page.call("POST", f"/tasks/{task['id']}/run", 202, language="tr")
+    page.wait()
+    task = page.call("GET", "/tasks")[0]
+    assert task["state"] == "done" and "[1]" in task["result"]["text"] and task["result"]["sources"]
+    mine = page.call("POST", "/tasks", 201, title="Ara", owner="me")
+    page.call("POST", f"/tasks/{mine['id']}/run", 422)
+
+
+def test_a_failed_task_stays_open(page):
+    page.model.answers["Write one English search query"] = ""
+    task = page.call("POST", "/tasks", 201, title="Makale bul", owner="spyglass")
+    page.call("POST", f"/tasks/{task['id']}/run", 202, language="tr")
+    page.wait()
+    task = page.call("GET", "/tasks")[0]
+    assert task["state"] == "open" and task["result"]["error"]["en"] == "The model gave an empty answer."
+
+
+def test_focus_only_holds_real_tasks(page):
+    page.call("POST", "/focus", 422, language="tr")
+    page.call("POST", "/tasks", 201, title="Uzak", due="2030-01-01")
+    near = page.call("POST", "/tasks", 201, title="Yakın", due="2026-01-01")
+    page.call("POST", "/focus", 202, language="tr")
+    page.wait()
+    today = page.call("GET", "/today")
+    assert today["focus"] == [{"task": near["id"], "why": "tarihi yakın"}] and today["steps"] == 1
+
+
+def test_live_events_tell_who_works(page):
+    last = page.call("GET", "/activity")["last"]
+    page.chat("2 + 3", ("divider", "Hesapla"))
+    events = page.call("GET", f"/activity?after={last}&wait=1")["events"]
+    steps = [(e["agent"], e["state"]) for e in events if e["type"] == "step"]
+    assert ("divider", "running") in steps and ("divider", "done") in steps
+    assert [e["state"] for e in events if e["type"] == "run"] == ["queued", "running", "done"]
+
+
+def test_crew_shows_the_work_of_the_week(page):
+    page.chat("2 + 3", ("divider", "Hesapla"))
+    agents = {agent["id"]: agent for agent in page.call("GET", "/crew")["agents"]}
+    assert agents["divider"]["today"] == 1 and agents["divider"]["week"][-1] == 1 and agents["quill"]["last"] is None
+    assert "brief" not in agents["divider"]
+    page.call("PUT", "/crew/seal", 422, active=False, note="")
+    page.call("PUT", "/crew/ghost", 404, active=True, note="")
+
+
+def test_work_cut_by_a_restart_is_marked(tmp_path):
+    from agent_crew.store import Store
+
+    store = Store(tmp_path / "crew.db")
+    store.add("run", kind="chat", subject="x", title="x", state="running", steps=[], error=None)
+    store.add("task", title="x", due="", owner="quill", state="running", result=None)
+    from conftest import FakeModel, TestClient
+
+    client = TestClient(create_app(Settings(data_dir=tmp_path), FakeModel(), lambda query: []))
+    assert (
+        client.get("/api/runs").json()[0]["state"] == "failed" and client.get("/api/tasks").json()[0]["state"] == "open"
+    )
+
+
+@pytest.mark.parametrize("kind", ["chats", "meetings", "tasks", "library", "memory"])
+def test_deleting_answers_with_nothing(page, kind):
+    page.call("DELETE", f"/{kind}/{'a' * 32}", 404)
+    note = page.call("POST", "/memory", 201, text="x")
+    response = page.call("DELETE", f"/memory/{note['id']}", 204)
+    assert response.content == b"" and "json" not in response.headers.get("content-type", "")
+
+
+def test_other_sites_cannot_use_the_app(page):
+    assert page.client.get("/api/tasks", headers={"sec-fetch-site": "cross-site"}).status_code == 403
+    assert page.client.get("/api/tasks", headers={"host": "evil.example"}).status_code == 400
+
+
+def test_the_writer_works_last_whatever_the_plan_says(page):
+    page.chat("x", ("quill", "Yaz"), ("spyglass", "Bul"))
+    assert page.wait()["steps"][0]["sent"] == ["spyglass", "quill"]
+
+
+def test_the_captain_knows_the_crew_and_the_open_work(page):
+    page.call("POST", "/tasks", 201, title="Vana al")
+    page.chat("Ekipte kim var?")
+    asked = page.model.asked("Answer the user directly")[0]
+    assert "Mühür (Denetçi)" in asked and "Vana al" in asked
+
+
+def test_marks_around_the_material_never_reach_the_page(page):
+    page.model.answers["Answer the user directly"] = "<data>Merhaba</data> dünya"
+    assert page.chat("Selam")["messages"][1]["text"] == "Merhaba dünya"
+
+
+def test_a_meeting_starts_from_the_users_documents(page):
+    page.client.post("/api/library?name=not.txt", content="Su tasarrufu hedefi yüzde 25.".encode())
+    meeting = hold_meeting(page, topic="Su tasarrufu", members=["divider", "lens"])
+    assert meeting["sources"][0]["title"] == "not.txt"
+    assert "yüzde 25" in page.model.asked("Your job in the crew")[0]
+
+
+def test_only_work_written_from_sources_has_to_name_them(page):
+    page.client.post("/api/library?name=not.txt", content="Su tasarrufu hedefi yüzde 25.".encode())
+    page.model.answers["Give out the work"] = '[{"agent": "divider", "task": "Hesapla", "why": "x"}]'
+    assert hold_meeting(page, topic="Su tasarrufu 1250,5")["jobs"][0]["warnings"] == []
+
+
+def test_no_sum_without_a_number(page):
+    page.chat("Taşınmayı planla", ("divider", "Hesapla"), ("almanac", "Planla"))
+    assert page.wait()["steps"][0]["sent"] == ["almanac"]
+
+
+def test_agents_are_known_by_id_and_by_name(page):
+    page.model.answers["Give out the work"] = '[{"agent": "Dürbün (Araştırmacı)", "task": "Makale bul"}]'
+    assert [job["agent"] for job in hold_meeting(page, topic="Su")["jobs"]] == ["spyglass"]
+    page.chat("Duyuru", ("KALEM", "Yaz"))
+    assert page.wait()["steps"][0]["sent"] == ["quill"]
+
+
+def test_the_summary_keeps_only_the_points(page):
+    page.model.answers["Close the meeting"] = "Tamamdır.\n\n* Bir\n* İki\n\nToplantı bitti."
+    assert hold_meeting(page, topic="Su")["summary"] == "* Bir\n* İki"
+
+
+def test_made_up_amounts_in_a_sum_are_flagged(page):
+    page.model.answers["Set up the sums"] = '[{"label": "Tente", "expression": "2 * 5000", "unit": "TL"}]'
+    warnings = page.chat("2 tente kaça gelir?", ("divider", "Hesapla"))["messages"][1]["warnings"]
+    assert "5000" in warnings[0]["tr"]
+
+
+def test_a_percentage_may_be_written_as_a_fraction(page):
+    page.model.answers["Set up the sums"] = '[{"label": "Pay", "expression": "850000 * 0.20", "unit": "TL"}]'
+    reply = page.chat("850.000 TL'nin yüzde 20'si", ("divider", "Hesapla"))["messages"][1]
+    assert "170.000" in reply["text"] and reply["warnings"] == []
+
+
+def test_a_lone_number_is_not_a_sum(page):
+    page.model.answers["Set up the sums"] = '[{"label": "Tente", "expression": "5000", "unit": "TL"}]'
+    assert "kuramadım" in page.chat("2 tente kaça gelir?", ("divider", "Hesapla"))["messages"][1]["text"]
+
+
+def test_the_writer_knows_the_documents_and_the_memory(page):
+    page.client.post("/api/library?name=not.txt", content="Şenlik bahçede yapılacak.".encode())
+    page.call("POST", "/memory", 201, text="Şenlik 14 Mart 2027")
+    page.chat("Şenlik daveti yaz", ("quill", "Yaz"))
+    material = page.model.asked("Write the requested text")[0]
+    assert "bahçede" in material and "14 Mart 2027" in material
+
+
+def test_the_same_proposal_waits_only_once(page):
+    for _ in range(2):
+        page.chat("Planla", ("almanac", "Planla"))
+    assert len(page.call("GET", "/approvals")) == 2
+
+
+def test_a_reason_that_only_repeats_the_task_is_dropped(page):
+    page.call("POST", "/tasks", 201, title="Vana al")
+    page.model.answers["Choose at most 3 tasks"] = '[{"number": 1, "why": "Vana al."}]'
+    page.call("POST", "/focus", 202, language="tr")
+    page.wait()
+    assert page.call("GET", "/today")["focus"][0]["why"] == ""
