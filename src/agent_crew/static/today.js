@@ -21,6 +21,8 @@ export async function draw(page, again) {
     task.owner !== "me" && face(task.owner, true),
     task.due && el("span", { className: `chip ${task.due < day() ? "chip-bad" : task.due === day() ? "chip-warn" : ""}`, textContent: dueText(task.due) }));
   const focus = (now.focus ?? []).map((item) => [now.tasks.find((task) => task.id === item.task), item.why]).filter(([task]) => task);
+  const later = now.tasks.filter((task) => !focus.some(([chosen]) => chosen.id === task.id)); // no task is listed twice
+  const points = (now.meeting?.summary ?? "").split("\n").filter((line) => line.trim()).slice(0, 3).join("\n");
   const choosing = [...working.values()].some((step) => step.kind === "focus");
 
   const input = el("textarea", { rows: 1, maxLength: 4000, placeholder: t("askCrew"), ariaLabel: t("askCrew"), required: true });
@@ -28,7 +30,7 @@ export async function draw(page, again) {
   form.addEventListener("submit", (event) => { event.preventDefault(); if (input.value.trim()) ask(input.value.trim()); });
   input.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); } });
 
-  page.replaceChildren(el("div", { className: "stack" },
+  page.replaceChildren(el("div", { className: "stack today" },
     form,
     el("div", { className: "figures" },
       figure("figWaiting", now.waiting.length, "#decisions"), figure("figOpen", now.tasks.length, "#tasks"),
@@ -37,13 +39,13 @@ export async function draw(page, again) {
       el("div", { className: "stack" },
         card("focusTitle", now.tasks.length > 0 && button(t(choosing ? "focusWait" : focus.length ? "focusAgain" : "focusMake"), () => api("focus", "POST", { language: document.documentElement.lang }), { kind: "tiny" }),
           focus.length ? el("ul", { className: "list" }, ...focus.map(([task, why]) => row(task, why))) : el("p", { className: "muted", textContent: t(now.tasks.length ? "focusNone" : "noTasks") })),
-        card("soonTitle", link("all", "#tasks"), now.tasks.length ? el("ul", { className: "list" }, ...now.tasks.slice(0, 5).map((task) => row(task))) : el("p", { className: "muted", textContent: t("noTasks") }))),
+        later.length || !focus.length ? card("soonTitle", link("all", "#tasks"), later.length ? el("ul", { className: "list" }, ...later.slice(0, 3).map((task) => row(task))) : el("p", { className: "muted", textContent: t("noTasks") })) : null),
       el("div", { className: "stack" },
-        card("waitingTitle", now.waiting.length > 2 && link("all", "#decisions"), ...(now.waiting.length ? now.waiting.slice(0, 2).map((item) => approval(item, again)) : [el("p", { className: "muted", textContent: t("nothingWaiting") })])),
+        card("waitingTitle", now.waiting.length > 1 && link("all", "#decisions"), ...(now.waiting.length ? now.waiting.slice(0, 1).map((item) => approval(item, again)) : [el("p", { className: "muted", textContent: t("nothingWaiting") })])),
         card("lastMeeting", link(now.meeting ? "open" : "startMeeting", now.meeting ? `#meetings/${now.meeting.id}` : "#meetings"),
           now.meeting ? el("p", { className: "small muted", textContent: `${now.meeting.title} · ${when(now.meeting.created)}` }) : null,
-          now.meeting ? rich(now.meeting.summary) : el("p", { className: "muted", textContent: t("noMeeting") })))),
-    el("section", {}, el("h3", { textContent: t("crewNow") }), el("div", { className: "strip", id: "strip" }))));
+          now.meeting ? rich(points) : el("p", { className: "muted", textContent: t("noMeeting") })))),
+    el("section", { ariaLabel: t("crewNow") }, el("div", { className: "strip", id: "strip" }))));
   live();
 }
 
