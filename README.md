@@ -1,8 +1,20 @@
 # Agent Crew
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![ci](https://img.shields.io/github/actions/workflow/status/ozlemhakdagli/agent-crew/ci.yml?branch=main&label=tests)](https://github.com/ozlemhakdagli/agent-crew/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+
 Eight named agents that chat with you, hold meetings, share out work and **ask before they act**. Runs on your own computer with a local model.
 
-![The crew map while an agent speaks in a meeting](assets/images/crew.png)
+Small local models are private and free to run, but they make up numbers and sources and get sums wrong. Here the model only suggests: code does the sums and dates, checks the numbers and sources, and nothing is saved until you say yes.
+
+<p align="center">
+  <img src="assets/images/crew.png" alt="The crew map while an agent speaks in a meeting" width="100%" />
+</p>
+<p align="center"><sub>Screenshots show real runs with made-up sample data (a reading festival).</sub></p>
 
 - **See who does what.** The map lights up while an agent works, and any job can be replayed step by step.
 - **Nothing happens behind your back.** Agents propose tasks and documents; only your yes saves them.
@@ -30,32 +42,64 @@ You can take an agent off duty or leave it a note such as "keep it formal".
 
 ## Quick start
 
-You need Python 3.12 and a local model server such as [LM Studio](https://lmstudio.ai) or [Ollama](https://ollama.com).
+You need a local model server such as [LM Studio](https://lmstudio.ai) or [Ollama](https://ollama.com), and either Docker or Python 3.12.
+
+**With Docker:**
+
+```bash
+docker compose up -d --build
+```
+
+**With Python:**
 
 ```bash
 pip install -e .
-python -m agent_crew        # then open http://localhost:8030
+python -m agent_crew
 ```
 
-With LM Studio, load a model and start its server; no settings are needed. For Ollama, copy `.env.example` to `.env` and set `LLM_BASE_URL` and `LLM_MODEL`. With Docker: `docker compose up --build`.
+Then open http://localhost:8030. The two ways keep separate data: Docker in a volume, Python in the `data/` folder.
+
+With LM Studio, load a model and start its server; no settings are needed. When the app runs in Docker, LM Studio must listen on an address the container can reach. On Linux with the default Docker network: `lms server start --bind 172.17.0.1`.
+
+## Configuration
+
+Every setting is optional. To change one, copy `.env.example` to `.env` and edit it. The file is not committed.
+
+| Variable | Default | What it does |
+| :--- | :--- | :--- |
+| `LLM_BASE_URL` | `http://127.0.0.1:1234/v1` (Docker: `http://host.docker.internal:1234/v1`) | Address of an OpenAI-compatible server. Ollama uses port 11434. |
+| `LLM_MODEL` | empty | Model name. LM Studio can leave it empty and use the loaded model; Ollama needs a name. |
+| `LLM_API_KEY` | empty | Key for the model server, if it asks for one. |
+| `LLM_TIMEOUT_SECONDS` | `120` | Seconds to wait for the model. |
+| `MAX_ANSWER_TOKENS` | `4000` | Longest answer of the model. |
+| `MAX_LLM_CALLS` | `30` | Model calls allowed for one chat message, task or meeting. |
+| `OPENALEX_API_KEY` | empty | Optional key that raises the daily search limit of OpenAlex. |
 
 ## A day with the crew
 
 **Today** shows what is due, what waits for your decision and what the last meeting found.
 
-![The Today page](assets/images/today.png)
+<p align="center">
+  <img src="assets/images/today.png" alt="The Today page" width="100%" />
+</p>
 
 **Chat** answers with the steps it took and the sources it used.
 
-![An answer with its steps](assets/images/chat.png)
+<p align="center">
+  <img src="assets/images/chat.png" alt="An answer with its steps" width="100%" />
+</p>
 
 **Meetings** go through agenda, discussion, assignment, work and closing. You can speak up while the crew talks, stop it, and download the minutes as a Word file. Your yes or no to a question from the meeting goes into the memory, so the next meeting knows it.
 
-![A finished meeting](assets/images/meeting.png)
+<p align="center">
+  <img src="assets/images/meeting.png" alt="A finished meeting" width="100%" />
+</p>
 
 **Ten themes:** Sea, Space, Forest, Office, Modern, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade. All but Office and Modern have a moving scene behind the map, drawn in code with characters of its own; it stands still if your system asks for reduced motion.
 
-![Office, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade](assets/images/themes.png)
+<p align="center">
+  <img src="assets/images/themes.png" alt="Office, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade" width="100%" />
+</p>
 
 ## How a message is handled
 
@@ -85,7 +129,7 @@ Jobs run one at a time in the background, because a local model has one pair of 
 | Right agent included | 69 / 72 (96%) |
 | Time to decide | 0.9 s |
 
-The usual slip is one agent too many, which costs time but not the answer. One question, "who is in this crew?", went to the archivist instead of the captain.
+The usual slip is one agent too many, which costs time but not the answer. One question, "who is in this crew?", went to the archivist instead of the coordinator.
 
 The rules and the plan prompt were adjusted while looking at these same requests, so expect somewhat lower results on new ones. A longer, more detailed prompt did worse than the short one (18 against 22 of 24 in single rounds), which is why the rest is done with code.
 
@@ -96,9 +140,8 @@ python -m agent_crew.evaluate 3
 ## Limits
 
 - **Small models write weak text.** In meetings they sometimes repeat each other or say that work is going on when nobody has started it. Read the results, not only the summary.
-- **Seal checks form, not truth.** It finds a number that appears nowhere, but not a wrong sentence without numbers.
+- **The auditor checks form, not truth.** It finds a number that appears nowhere, but not a wrong sentence without numbers.
 - **One person, one computer.** There is no login, so the app only answers to pages opened on the same computer.
-- The sample data in the pictures (a reading festival) is made up. The pictures show real runs.
 
 ## Security
 
