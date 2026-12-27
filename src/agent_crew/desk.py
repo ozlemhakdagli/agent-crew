@@ -163,7 +163,7 @@ class Desk:
 
     def _plan(self, task: str, before: str) -> Outcome:
         owners = ", ".join(
-            ["me (the user)", *(f"{agent} ({CREW[agent].role['en']})" for agent in active(self.store, WORKERS))]
+            ["me (the user)", *(f"{agent} ({CREW[agent].name['en']})" for agent in active(self.store, WORKERS))]
         )
         ask = (
             "Break the work into 2 to 5 tasks, in order. Answer only with a JSON list of objects: "

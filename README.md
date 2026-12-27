@@ -13,16 +13,18 @@ The page is in Turkish and English.
 
 ## The crew
 
-| Agent | Job | How it works |
-|---|---|---|
-| Compass | Captain | Chooses who does the work, chairs meetings, brings results together |
-| Spyglass | Researcher | Searches papers on OpenAlex and cites them |
-| Logbook | Archivist | Searches your PDF, TXT and MD files and the crew's memory |
-| Divider | Calculator | The model sets up the sum, code works it out |
-| Almanac | Planner | Turns a goal into proposed tasks; code turns "in 3 days" into a date |
-| Quill | Writer | Drafts texts from your documents and the others' findings |
-| Lens | Critic | Reviews the work and can send it back once |
-| Seal | Auditor | Code only: finds numbers without support and source numbers that do not exist |
+| Agent | How it works |
+|---|---|
+| Coordinator | Chooses who does the work, chairs meetings, brings results together |
+| Researcher | Searches papers on OpenAlex and cites them |
+| Archivist | Searches your PDF, TXT and MD files and the crew's memory |
+| Analyst | The model sets up the sum, code works it out |
+| Planner | Turns a goal into proposed tasks; code turns "in 3 days" into a date |
+| Writer | Drafts texts from your documents and the others' findings |
+| Reviewer | Reviews the work and can send it back once |
+| Auditor | Code only: finds numbers without support and source numbers that do not exist |
+
+In the themes with a scene the crew also has nicknames: the researcher is Spyglass at sea, Telescope in space and Crystal Ball at the wizard school. Office and Modern keep to the job titles, and so do the Word files.
 
 You can take an agent off duty or leave it a note such as "keep it formal".
 
@@ -51,37 +53,37 @@ With LM Studio, load a model and start its server; no settings are needed. For O
 
 ![A finished meeting](assets/images/meeting.png)
 
-**Five themes:** Sea, Space, Forest, Office and Modern. The first three have a moving scene behind the map, which stands still if your system asks for reduced motion.
+**Ten themes:** Sea, Space, Forest, Office, Modern, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade. All but Office and Modern have a moving scene behind the map, drawn in code with characters of its own; it stands still if your system asks for reduced motion.
 
-![Space, Forest, Office and Modern](assets/images/themes.png)
+![Office, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade](assets/images/themes.png)
 
 ## How a message is handled
 
 ```mermaid
 graph LR
-  U[Message] --> P[Compass: plan]
+  U[Message] --> P[Coordinator: plan]
   P -->|can answer alone| F[Answer]
   P --> W[Agents work, one after the other]
-  W --> L{Lens: good enough?}
+  W --> L{Reviewer: good enough?}
   L -->|no, once at most| W
   L -->|yes| F
-  F --> S[Seal: code checks]
+  F --> S[Auditor: code checks]
   S --> A[Proposals wait for you]
 ```
 
-The graph is built with [LangGraph](https://github.com/langchain-ai/langgraph). The model only suggests a plan. Code drops unknown agents and agents that are off duty, puts the writer last and leaves the calculator out when there is no number to work with.
+The graph is built with [LangGraph](https://github.com/langchain-ai/langgraph). The model only suggests a plan. Code drops unknown agents and agents that are off duty, puts the writer last and leaves the analyst out when there is no number to work with.
 
 Jobs run one at a time in the background, because a local model has one pair of hands. You can close the page; the work goes on.
 
-## Does the captain choose well?
+## Does the coordinator choose well?
 
 24 Turkish and English requests, each with the agent that should handle it ([requests.json](evaluation/requests.json)), three rounds with Gemma 3n E2B, a small model that runs on a laptop:
 
 | Result | Three rounds of 24 |
 |---|---|
-| Exactly the right agent, nobody extra | 58 / 72 (81%) |
-| Right agent included | 68 / 72 (94%) |
-| Time to decide | 1.0 s |
+| Exactly the right agent, nobody extra | 62 / 72 (86%) |
+| Right agent included | 69 / 72 (96%) |
+| Time to decide | 0.9 s |
 
 The usual slip is one agent too many, which costs time but not the answer. One question, "who is in this crew?", went to the archivist instead of the captain.
 

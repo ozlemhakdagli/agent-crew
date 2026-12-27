@@ -1,16 +1,23 @@
 // Pieces that more than one page shows: agent badges, proposals that wait for the user, warnings and steps.
 
-import { $, api, both, button, dueText, el, icon, notify, rich, seconds, t } from "./common.js";
+import { $, api, both, button, dueText, el, icon, nameWith, notify, rich, seconds, t } from "./common.js";
 import { working } from "./live.js";
 
 export let crew = { agents: [], teams: {}, speakers: [], workers: [], days: [] };
-export const loadCrew = async () => { crew = await api("crew"); };
+export const loadCrew = async () => { crew = await api("crew"); nameWith((id) => (agent(id) ? nameOf(id) : "")); };
 export const agent = (id) => crew.agents.find((item) => item.id === id);
-export const nameOf = (id) => (id === "me" ? t("me") : id === "user" ? t("you") : both(agent(id).name));
+const theme = () => document.documentElement.dataset.theme;
+/** Themes with a scene give the crew nicknames; the plain themes use the job titles. */
+export const titleOf = (item) => both(item.names[theme()] ?? item.name);
+export const underTitle = (item) => both(item.names[theme()] ? item.name : item.task);
+export const nameOf = (id) => (id === "me" ? t("me") : id === "user" ? t("you") : titleOf(agent(id)));
+// The sea, space and forest themes keep the ship's instruments; every other theme has plain signs.
+const PLAIN_ICONS = { compass: "people", spyglass: "lens", divider: "sum", lens: "eye", seal: "check" };
+export const iconOf = (item) => (["sea", "space", "forest"].includes(theme()) ? item.icon : PLAIN_ICONS[item.id] ?? item.icon);
 
 export function face(id, small = false) {
   if (id === "user" || id === "me") return el("span", { className: `face user ${small ? "small-face" : ""}`, title: t("you") }, t("youShort").slice(0, small ? 1 : 3));
-  return el("span", { className: `face ${small ? "small-face" : ""} ${working.has(id) ? "on" : ""}`, title: nameOf(id) }, icon(agent(id).icon));
+  return el("span", { className: `face ${small ? "small-face" : ""} ${working.has(id) ? "on" : ""}`, title: nameOf(id) }, icon(iconOf(agent(id))));
 }
 
 export const empty = (key) => el("p", { className: "empty", textContent: t(key) });

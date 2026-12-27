@@ -35,14 +35,19 @@ let onLanguage = () => {};
 
 export const currentLanguage = () => language;
 
+let nameAgent = () => "";
+/** Texts can hold an agent's id, such as {compass}; its name depends on the theme. */
+export const nameWith = (find) => { nameAgent = find; };
+
 export function t(key, values = {}) {
-  return texts[language][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+  return texts[language][key].replace(/\{(\w+)\}/g, (_, name) => values[name] ?? nameAgent(name));
 }
 
 /** Messages from the server arrive in both languages. */
 export const say = (message) => message[language];
 
 function applyLanguage() {
+  renameThemes();
   document.documentElement.lang = language;
   document.title = t("title");
   for (const node of document.querySelectorAll("[data-text]")) node.textContent = t(node.dataset.text);
@@ -52,6 +57,41 @@ function applyLanguage() {
     node.title = t(node.dataset.label);
   }
   drawStatus();
+}
+
+let renameThemes = () => {};
+const themeName = (id) => t(`theme${id[0].toUpperCase()}${id.slice(1)}`);
+
+/** The list opens above the button. Arrow keys try the themes on; a click or Enter also closes it. */
+function themeList() {
+  const list = $("themes"), page = document.documentElement;
+  const names = () => {
+    $("theme-now").dataset.theme = page.dataset.theme;
+    $("theme-name").textContent = themeName(page.dataset.theme);
+    $("theme-button").setAttribute("aria-label", `${t("theme")}: ${themeName(page.dataset.theme)}`);
+    for (const label of list.children) label.lastChild.textContent = themeName(label.firstChild.value);
+  };
+  list.replaceChildren(...THEMES.map((id) => {
+    const radio = el("input", { type: "radio", name: "theme", value: id, checked: id === page.dataset.theme });
+    const swatch = el("span", { className: "swatch" });
+    swatch.dataset.theme = id;
+    radio.addEventListener("change", () => {
+      remembered.set("theme", id);
+      page.dataset.theme = id;
+      names();
+      document.dispatchEvent(new Event("themechange"));
+    });
+    return el("label", {}, radio, swatch, el("span"));
+  }));
+  list.addEventListener("pointerup", () => setTimeout(() => list.hidePopover()));
+  list.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); list.hidePopover(); } });
+  list.addEventListener("toggle", (event) => {
+    if (event.newState !== "open") return;
+    const button = $("theme-button").getBoundingClientRect();
+    Object.assign(list.style, { left: `${button.left}px`, width: `${button.width}px`, bottom: `${innerHeight - button.top + 6}px`, maxHeight: `${button.top - 14}px` });
+    list.querySelector(":checked").focus();
+  });
+  renameThemes = names;
 }
 
 export function start(pageTexts, whenLanguageChanges) {
@@ -66,14 +106,7 @@ export function start(pageTexts, whenLanguageChanges) {
       onLanguage();
     });
   }
-  for (const radio of document.getElementsByName("theme")) {
-    radio.checked = radio.value === document.documentElement.dataset.theme;
-    radio.addEventListener("change", () => {
-      remembered.set("theme", radio.value);
-      document.documentElement.dataset.theme = radio.value;
-      document.dispatchEvent(new Event("themechange"));
-    });
-  }
+  themeList();
   $("menu-toggle").addEventListener("click", () => document.body.classList.toggle("menu-open"));
   applyLanguage();
   document.body.classList.remove("booting");

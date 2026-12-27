@@ -1,6 +1,6 @@
 import { $, api, both, button, clock, el, icon, notify, seconds, t, today, when } from "./common.js";
 import { working } from "./live.js";
-import { agent, crew, empty, face, loadCrew, nameOf, say } from "./parts.js";
+import { agent, crew, empty, face, iconOf, loadCrew, nameOf, say, titleOf, underTitle } from "./parts.js";
 import { animate } from "./scene.js";
 
 const PLACES = {
@@ -36,7 +36,7 @@ function map() {
   }
   for (const item of crew.agents) {
     scene.append(place(el("button", { type: "button", className: `node ${item.id === "compass" ? "captain" : ""} ${item.active ? "" : "off"}`, id: `node-${item.id}`, onclick: () => { location.hash = `crew/${item.id}`; } },
-      el("span", { className: "face" }, icon(item.icon)), el("strong", { textContent: both(item.name) }), el("span", { className: "role", textContent: both(item.role) }), el("span", { className: "doing" })), PLACES[item.id]));
+      el("span", { className: "face" }, icon(iconOf(item))), el("strong", { textContent: titleOf(item) }), el("span", { className: "role", textContent: underTitle(item) }), el("span", { className: "doing" })), PLACES[item.id]));
   }
   animate(canvas);
   return scene;
@@ -51,7 +51,7 @@ function week(item) {
 const lastWork = (item) => el("p", { className: "small muted", textContent: item.last ? t("lastDid", { when: when(item.last.at), what: item.last.title }) : t("neverDid") });
 
 const cards = () => el("div", { className: "agents" }, ...crew.agents.map((item) => el("article", { className: "card" },
-  el("div", { className: "line" }, face(item.id), el("div", { className: "grow" }, el("strong", { textContent: both(item.name) }), el("p", { className: "small muted", textContent: both(item.role) })),
+  el("div", { className: "line" }, face(item.id), el("div", { className: "grow" }, el("strong", { textContent: titleOf(item) }), el("p", { className: "small muted", textContent: underTitle(item) })),
     el("span", { className: `chip ${working.has(item.id) ? "chip-warn" : ""}`, textContent: working.has(item.id) ? t("columnRunning") : t(item.active ? "idle" : "off") })),
   el("p", { className: "small", textContent: both(item.does) }), week(item),
   el("p", { className: "small muted", textContent: `${t("stepsToday", { n: item.today })} · ${seconds(item.today_seconds)}` }), lastWork(item),
@@ -70,7 +70,7 @@ async function dayFlow() {
       bar.style.width = `${((step.seconds * 1000) / (end - start)) * 100}%`;
       lane.append(bar);
     }
-    return [el("span", { className: "line small" }, face(item.id, true), both(item.name)), lane];
+    return [el("span", { className: "line small" }, face(item.id, true), titleOf(item)), lane];
   });
   return el("div", { className: "card" }, el("div", { className: "day" }, ...lanes, el("span"), el("div", { className: "hours small muted" }, ...[0, 0.5, 1].map((part) => el("span", { textContent: clock(start + (end - start) * part) })))));
 }
@@ -79,7 +79,7 @@ function details(item, again) {
   const onDuty = el("input", { type: "checkbox", checked: item.active, disabled: item.fixed });
   const note = el("textarea", { rows: 3, maxLength: 500, value: item.note, placeholder: t("notePlaceholder") });
   return el("section", { className: "card marked" },
-    el("div", { className: "line" }, face(item.id), el("div", { className: "grow" }, el("h3", { textContent: both(item.name) }), el("p", { className: "small muted", textContent: `${both(item.role)}${item.by_code ? ` · ${t("byCode")}` : ""}` })),
+    el("div", { className: "line" }, face(item.id), el("div", { className: "grow" }, el("h3", { textContent: titleOf(item) }), el("p", { className: "small muted", textContent: `${underTitle(item)}${item.by_code ? ` · ${t("byCode")}` : ""}` })),
       el("a", { href: "#crew", className: "button tiny", textContent: t("cancel") })),
     el("p", { textContent: both(item.does) }), lastWork(item),
     el("label", { className: "check" }, onDuty, t("onDuty")),

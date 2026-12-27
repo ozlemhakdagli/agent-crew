@@ -1,8 +1,12 @@
+import json
+import re
 from io import BytesIO
 
 import pytest
 from docx import Document
 
+from agent_crew.crew import CREW, find_agent
+from agent_crew.export import minutes_file
 from agent_crew.settings import Settings
 from agent_crew.web import create_app
 
@@ -119,7 +123,7 @@ def test_a_meeting_goes_through_all_stages(page):
     text = "\n".join(
         p.text for p in Document(BytesIO(page.call("GET", f"/meetings/{meeting['id']}/docx").content)).paragraphs
     )
-    assert "Mercek: En zayıf nokta ölçüm." in text and "Drip irrigation" in text
+    assert "Değerlendirici: En zayıf nokta ölçüm." in text and "Drip irrigation" in text
 
 
 def test_a_decision_is_remembered_and_reaches_the_next_meeting(page):
@@ -232,7 +236,7 @@ def test_the_captain_knows_the_crew_and_the_open_work(page):
     page.call("POST", "/tasks", 201, title="Vana al")
     page.chat("Ekipte kim var?")
     asked = page.model.asked("Answer the user directly")[0]
-    assert "Mühür (Denetçi)" in asked and "Vana al" in asked
+    assert "- Denetçi:" in asked and "Vana al" in asked
 
 
 def test_marks_around_the_material_never_reach_the_page(page):
@@ -307,3 +311,47 @@ def test_a_reason_that_only_repeats_the_task_is_dropped(page):
     page.call("POST", "/focus", 202, language="tr")
     page.wait()
     assert page.call("GET", "/today")["focus"][0]["why"] == ""
+
+
+NAUTICAL = (
+    "Pusula Dürbün Defter Kalem Ajanda Pergel Mercek Mühür Compass Spyglass Logbook Quill Almanac Lens Seal".split()
+)
+
+
+def test_plain_names_are_job_titles_and_every_scene_has_its_own(page):
+    script = page.client.get("/theme.js").text
+    themes = set(json.loads(re.search(r"THEMES = (\[.*?\])", script)[1]))
+    assert len(themes) == 10
+    for agent in page.call("GET", "/crew")["agents"]:
+        assert not set(agent["name"].values()) & set(NAUTICAL)
+        assert set(agent["names"]) == themes - {"corporate", "modern"} and all(agent["task"].values())
+    for language in ("tr", "en"):
+        names = [name[language] for agent in CREW.values() for name in agent.names.values()]
+        assert len(set(names)) == len(names) == 64
+
+
+def test_every_name_of_an_agent_leads_to_the_same_agent():
+    for agent in CREW.values():
+        for name in (agent.id, *agent.name.values(), *(n for theme in agent.names.values() for n in theme.values())):
+            assert find_agent(name) == agent.id, name
+
+
+def test_the_model_and_the_word_file_use_job_titles(page):
+    page.call("POST", "/tasks", 201, title="Vana al")
+    page.chat("Planla", ("almanac", "Planla"))
+    seen = " ".join(system + user for system, user in page.model.seen)
+    assert not [name for name in NAUTICAL if f"{name}:" in seen or f"- {name}" in seen]
+
+
+def test_the_minutes_name_the_agents_by_job_title():
+    lines = [{"agent": "spyglass", "text": "Makale var."}, {"agent": "user", "text": "Tamam."}]
+    meeting = {
+        "language": "tr",
+        "title": "A",
+        "created": "2027-01-01T10:00",
+        "summary": "",
+        "agenda": [],
+        "lines": lines,
+    }
+    document = Document(BytesIO(minutes_file({**meeting, "jobs": [], "sources": []})))
+    assert "Araştırmacı: Makale var." in [paragraph.text for paragraph in document.paragraphs]

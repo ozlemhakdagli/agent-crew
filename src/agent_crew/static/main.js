@@ -75,6 +75,12 @@ animate($("small-scene"), true);
 showStatus();
 setInterval(showStatus, 30000);
 await loadCrew().catch(notify);
+document.addEventListener("themechange", async () => { // the crew's names change with the theme
+  const chosen = document.activeElement;
+  showBusy();
+  await show();
+  if (chosen?.name === "theme") chosen.focus(); // the chat page takes the focus for its text box
+});
 addEventListener("hashchange", () => { notify(); closeMenu(); show(); });
 await show();
 count().catch(notify);

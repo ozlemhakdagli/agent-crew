@@ -1,13 +1,9 @@
-// The moving picture behind the crew map, and the small one at the foot of the menu. One painter for each theme.
+// The moving picture behind the map, and the small one at the foot of the menu. One painter for each theme.
 
-const TURN = Math.PI * 2;
+import { TURN, disc, fill, many } from "./brush.js";
+import { LARGE_TALES, SMALL_TALES } from "./tales.js";
+
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-
-/** The same "random" numbers every time, so the picture does not jump when it is drawn again. */
-function dice(seed) {
-  return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-}
-const many = (count, seed, make) => { const next = dice(seed); return Array.from({ length: count }, () => make(next)); };
 
 const bubbles = many(46, 7, (r) => ({ x: r(), y: r(), size: 1.5 + r() * 5, speed: 0.012 + r() * 0.03, sway: r() * TURN }));
 const fish = many(7, 23, (r) => ({ x: r(), y: 0.25 + r() * 0.6, size: 7 + r() * 9, speed: (0.008 + r() * 0.014) * (r() < 0.5 ? -1 : 1), hue: r() }));
@@ -15,14 +11,6 @@ const weeds = many(26, 41, (r) => ({ x: r(), height: 0.06 + r() * 0.13, lean: r(
 const stars = many(190, 11, (r) => ({ x: r(), y: r(), size: 0.4 + r() * 1.5, glow: r() * TURN, warm: r() < 0.15 }));
 const trees = many(44, 5, (r) => ({ x: r(), height: 0.16 + r() * 0.2, row: Math.floor(r() * 3) }));
 const flies = many(34, 17, (r) => ({ x: r(), y: 0.2 + r() * 0.75, a: r() * TURN, b: r() * TURN, size: 1.2 + r() * 1.6 }));
-
-function fill(c, w, h, ...colours) {
-  const paint = c.createLinearGradient(0, 0, 0, h);
-  colours.forEach((colour, n) => paint.addColorStop(n / (colours.length - 1), colour));
-  c.fillStyle = paint;
-  c.fillRect(0, 0, w, h);
-}
-function disc(c, x, y, r) { c.beginPath(); c.arc(x, y, Math.max(r, 0), 0, TURN); }
 
 function sea(c, w, h, time) {
   fill(c, w, h, "#12516a", "#0c3a52", "#08202f");
@@ -180,8 +168,8 @@ function owl(c, w, h, time) {
   c.fillStyle = "#e8a33a"; c.beginPath(); c.moveTo(x - 2.5, y - 2); c.lineTo(x + 2.5, y - 2); c.lineTo(x, y + 3); c.fill();
 }
 
-const LARGE = { sea, space, forest };
-const SMALL = { sea: boat, space: rocket, forest: owl };
+const LARGE = { sea, space, forest, ...LARGE_TALES };
+const SMALL = { sea: boat, space: rocket, forest: owl, ...SMALL_TALES };
 
 /** Keep a canvas painted while it is on the page. Plain themes hide it. */
 export function animate(canvas, small = false) {

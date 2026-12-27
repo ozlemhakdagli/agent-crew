@@ -5,8 +5,10 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 
+from .nicknames import NICKNAMES
+
 TEAMS = {
-    "bridge": {"tr": "Köprü", "en": "Bridge"},
+    "bridge": {"tr": "Yönetim", "en": "Lead"},
     "discovery": {"tr": "Keşif", "en": "Discovery"},
     "production": {"tr": "Üretim", "en": "Production"},
     "control": {"tr": "Denetim", "en": "Control"},
@@ -16,8 +18,8 @@ TEAMS = {
 @dataclass(frozen=True)
 class Agent:
     id: str
-    name: dict[str, str]
-    role: dict[str, str]
+    name: dict[str, str]  # the job title: for the model, Word files and the plain themes
+    task: dict[str, str]
     does: dict[str, str]
     team: str
     icon: str
@@ -25,14 +27,19 @@ class Agent:
     fixed: bool = False  # always on duty
     by_code: bool = False  # works without the model
 
+    @property
+    def names(self) -> dict[str, dict[str, str]]:
+        """Nicknames for the themes with a scene."""
+        return {theme: dict(zip(("tr", "en"), names[self.id], strict=True)) for theme, names in NICKNAMES.items()}
+
 
 CREW = {
     agent.id: agent
     for agent in (
         Agent(
             "compass",
-            {"tr": "Pusula", "en": "Compass"},
-            {"tr": "Kaptan", "en": "Captain"},
+            {"tr": "Koordinatör", "en": "Coordinator"},
+            {"tr": "İşi dağıtır", "en": "Hands out work"},
             {"tr": "İşi doğru ajana verir, sonuçları toplar.", "en": "Hands out the work and brings results together."},
             "bridge",
             "compass",
@@ -41,8 +48,8 @@ CREW = {
         ),
         Agent(
             "spyglass",
-            {"tr": "Dürbün", "en": "Spyglass"},
             {"tr": "Araştırmacı", "en": "Researcher"},
+            {"tr": "Makale arar", "en": "Finds papers"},
             {"tr": "OpenAlex'te akademik makale arar.", "en": "Searches academic papers on OpenAlex."},
             "discovery",
             "search",
@@ -50,8 +57,8 @@ CREW = {
         ),
         Agent(
             "logbook",
-            {"tr": "Defter", "en": "Logbook"},
             {"tr": "Arşivci", "en": "Archivist"},
+            {"tr": "Belgelerde arar", "en": "Searches documents"},
             {"tr": "Senin belgelerinde ve hafızada arar.", "en": "Searches your documents and the memory."},
             "discovery",
             "books",
@@ -59,8 +66,8 @@ CREW = {
         ),
         Agent(
             "quill",
-            {"tr": "Kalem", "en": "Quill"},
             {"tr": "Yazar", "en": "Writer"},
+            {"tr": "Taslak yazar", "en": "Drafts texts"},
             {"tr": "Taslak yazar; kaydetmeden önce sana sorar.", "en": "Writes drafts and asks before saving them."},
             "production",
             "pen",
@@ -68,8 +75,8 @@ CREW = {
         ),
         Agent(
             "almanac",
-            {"tr": "Ajanda", "en": "Almanac"},
             {"tr": "Planlayıcı", "en": "Planner"},
+            {"tr": "Görevlere böler", "en": "Breaks work into tasks"},
             {"tr": "İşi adımlara böler, görev önerir.", "en": "Breaks work into steps and proposes tasks."},
             "production",
             "calendar",
@@ -77,8 +84,8 @@ CREW = {
         ),
         Agent(
             "divider",
-            {"tr": "Pergel", "en": "Divider"},
-            {"tr": "Hesapçı", "en": "Calculator"},
+            {"tr": "Hesap Uzmanı", "en": "Analyst"},
+            {"tr": "Hesap yapar", "en": "Works out sums"},
             {"tr": "Hesabı kurar; sonucu kod hesaplar.", "en": "Sets up the sums; code works them out."},
             "production",
             "divider",
@@ -86,8 +93,8 @@ CREW = {
         ),
         Agent(
             "lens",
-            {"tr": "Mercek", "en": "Lens"},
-            {"tr": "Eleştirmen", "en": "Critic"},
+            {"tr": "Değerlendirici", "en": "Reviewer"},
+            {"tr": "Eksik arar", "en": "Looks for gaps"},
             {"tr": "Eksik arar, gerekirse geri gönderir.", "en": "Looks for gaps and sends work back if needed."},
             "control",
             "lens",
@@ -95,8 +102,8 @@ CREW = {
         ),
         Agent(
             "seal",
-            {"tr": "Mühür", "en": "Seal"},
             {"tr": "Denetçi", "en": "Auditor"},
+            {"tr": "Sayıları denetler", "en": "Checks the numbers"},
             {
                 "tr": "Sayıları ve kaynak numaralarını kodla denetler.",
                 "en": "Checks numbers and source numbers with code.",
@@ -119,14 +126,15 @@ def _plain(text: str) -> str:
 
 
 def find_agent(text: object) -> str:
-    """The agent a model means, whether it wrote the id or a name. An unknown name gives an empty string."""
-    first = re.match(r"\w+", _plain(str(text or "")))
-    if first:
-        for agent in CREW.values():
-            if first[0] in (agent.id, *map(_plain, agent.name.values())):
+    """The agent a model or a user means, by id, job title or nickname. An unknown name gives an empty string."""
+    said = _plain(str(text or ""))
+    for agent in CREW.values():
+        nicknames = [name for theme in agent.names.values() for name in theme.values()]
+        for name in (agent.id, *agent.name.values(), *nicknames):
+            if re.match(rf"{re.escape(_plain(name))}\b", said):
                 return agent.id
     return ""
 
 
 def as_dict(agent: Agent) -> dict:
-    return {key: value for key, value in asdict(agent).items() if key != "brief"}
+    return {key: value for key, value in asdict(agent).items() if key != "brief"} | {"names": agent.names}

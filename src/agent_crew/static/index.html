@@ -20,6 +20,8 @@
     <symbol id="i-divider" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M11 6.9L6 20.5M13 6.9l5 13.6M7.6 15.5a10 10 0 0 0 8.8 0"/></symbol>
     <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5a2.5 2.5 0 0 1 2.5-2.5"/></symbol>
     <symbol id="i-seal" viewBox="0 0 24 24"><circle cx="12" cy="9.5" r="6.5"/><path d="M8.5 15l-1.5 6.5 5-2.5 5 2.5-1.5-6.5M9.3 9.6l2 2 3.5-3.8"/></symbol>
+    <symbol id="i-sum" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 6.500h8v3H8zM8.500 13.500h.01M12 13.500h.01M15.500 13.500h.01M8.500 17h.01M12 17h.01M15.500 17h.01"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></symbol>
     <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.6.3 4.5 2.6 4.5 5.5"/></symbol>
@@ -43,13 +45,8 @@
     <canvas id="small-scene" class="small-scene" aria-hidden="true"></canvas>
     <p id="busy" class="busy small" role="status" hidden></p>
     <p class="model small"><span id="dot" class="dot"></span><span id="status"></span></p>
-    <fieldset class="themes" data-label="theme">
-      <label class="t-sea"><input type="radio" name="theme" value="sea"><span data-text="themeSea"></span></label>
-      <label class="t-space"><input type="radio" name="theme" value="space"><span data-text="themeSpace"></span></label>
-      <label class="t-forest"><input type="radio" name="theme" value="forest"><span data-text="themeForest"></span></label>
-      <label class="t-corporate"><input type="radio" name="theme" value="corporate"><span data-text="themeCorporate"></span></label>
-      <label class="t-modern"><input type="radio" name="theme" value="modern"><span data-text="themeModern"></span></label>
-    </fieldset>
+    <button id="theme-button" class="theme-button" type="button" popovertarget="themes"><span id="theme-now" class="swatch"></span><span id="theme-name"></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <fieldset id="themes" class="themes" popover data-label="theme"></fieldset>
     <fieldset class="switch" data-label="language">
       <label><input type="radio" name="language" value="tr" aria-label="Türkçe"><span>TR</span></label>
       <label><input type="radio" name="language" value="en" aria-label="English"><span>EN</span></label>

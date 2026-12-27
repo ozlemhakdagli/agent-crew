@@ -58,8 +58,7 @@ def plan_steps(desk: Desk, material: str) -> list[dict]:
 
 def crew_list(desk: Desk) -> str:
     return "Your crew:\n" + "\n".join(
-        f"- {agent.name[desk.language]} ({agent.role[desk.language]}): {agent.does[desk.language]}"
-        for agent in CREW.values()
+        f"- {agent.name[desk.language]}: {agent.does[desk.language]}" for agent in CREW.values()
     )
 
 
