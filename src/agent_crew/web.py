@@ -31,6 +31,7 @@ from .security import secure
 from .settings import Settings, load_settings
 from .sources import SearchFunction, search_openalex
 from .store import Store, now
+from .wipe import Group, count, wipe
 
 STATIC = Path(__file__).parent / "static"
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -93,6 +94,10 @@ class AgentChange(BaseModel):
 
 class InLanguage(BaseModel):
     language: Language = "en"
+
+
+class DataChoice(BaseModel):
+    groups: list[Group] = Field(min_length=1, max_length=10)
 
 
 def create_app(settings: Settings | None = None, model=None, papers: SearchFunction | None = None) -> FastAPI:
@@ -185,7 +190,7 @@ def create_app(settings: Settings | None = None, model=None, papers: SearchFunct
 
     @app.get("/api/runs")
     def runs(day: Annotated[str, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None):
-        found = store.all("run", 100, since=day or "")
+        found = store.all("run", since=day) if day else store.all("run", 100)
         return [run for run in found if not day or run["created"][:10] == day]
 
     @app.post("/api/runs/{run_id}/stop", status_code=204, response_class=Response)
@@ -211,6 +216,7 @@ def create_app(settings: Settings | None = None, model=None, papers: SearchFunct
         if runner.busy(chat_id):
             raise AppError("busy")
         store.delete("chat", chat_id)
+        store.clear("run", "subject", chat_id)
         changed("chats")
 
     @app.post("/api/chats/messages", status_code=202)
@@ -250,7 +256,7 @@ def create_app(settings: Settings | None = None, model=None, papers: SearchFunct
                 "jobs": [len([job for job in meeting["jobs"] if job["result"]]), len(meeting["jobs"])],
                 "waiting": len(waiting.intersection(meeting["approvals"])),
             }
-            for meeting in store.all("meeting", 100)
+            for meeting in store.all("meeting")
         ]
 
     @app.post("/api/meetings", status_code=202)
@@ -308,6 +314,7 @@ def create_app(settings: Settings | None = None, model=None, papers: SearchFunct
         if runner.busy(meeting_id):
             raise AppError("busy")
         store.delete("meeting", meeting_id)
+        store.clear("run", "subject", meeting_id)
         changed("meetings")
 
     # Tasks
@@ -335,6 +342,7 @@ def create_app(settings: Settings | None = None, model=None, papers: SearchFunct
         if runner.busy(task_id):
             raise AppError("busy")
         store.delete("task", task_id)
+        store.clear("run", "subject", task_id)
         changed("tasks")
 
     @app.post("/api/tasks/{task_id}/run", status_code=202)
@@ -364,7 +372,7 @@ def create_app(settings: Settings | None = None, model=None, papers: SearchFunct
 
     @app.get("/api/approvals")
     def approvals():
-        return store.all("approval", 200)
+        return store.all("approval")
 
     @app.post("/api/approvals/{approval_id}")
     def answer_approval(approval_id: str, body: Decision):
@@ -472,6 +480,19 @@ def create_app(settings: Settings | None = None, model=None, papers: SearchFunct
     def forget(note_id: str):
         store.delete("memory", note_id)
         changed("memory")
+
+    # All data
+
+    @app.get("/api/data")
+    def data():
+        return count(store, library)
+
+    @app.post("/api/data/delete", status_code=204, response_class=Response)
+    def delete_data(body: DataChoice):
+        with runner.quiet():
+            wipe(store, library, body.groups)
+            hub.forget()
+        changed("data")
 
     app.mount("/", StaticFiles(directory=STATIC, html=True))
     return app

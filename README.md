@@ -73,6 +73,7 @@ Every setting is optional. To change one, copy `.env.example` to `.env` and edit
 | `LLM_TIMEOUT_SECONDS` | `120` | Seconds to wait for the model. |
 | `MAX_ANSWER_TOKENS` | `4000` | Longest answer of the model. |
 | `MAX_LLM_CALLS` | `30` | Model calls allowed for one chat message, task or meeting. |
+| `TZ` | `UTC` | Docker only: your time zone, such as `Europe/Istanbul`, so that times and "today" are right. |
 | `OPENALEX_API_KEY` | empty | Optional key that raises the daily search limit of OpenAlex. |
 
 ## A day with the crew
@@ -94,6 +95,8 @@ Every setting is optional. To change one, copy `.env.example` to `.env` and edit
 <p align="center">
   <img src="assets/images/meeting.png" alt="A finished meeting" width="100%" />
 </p>
+
+**Deleting data:** Archive > Delete data removes the chats, meetings, tasks, documents or notes you select, with their traces in the work history. Agent settings stay.
 
 **Ten themes:** Sea, Space, Forest, Office, Modern, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade. All but Office and Modern have a moving scene behind the map, drawn in code with characters of its own; it stands still if your system asks for reduced motion.
 
@@ -158,6 +161,7 @@ src/agent_crew/
   checks.py    sums and audits, without the model
   runs.py      background jobs and live events
   store.py     one SQLite file
+  wipe.py      deleting data, group by group
   web.py       the web service
   security.py  who may talk to the app, size limits, headers
   static/      the page: plain JavaScript, no build step

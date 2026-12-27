@@ -16,6 +16,7 @@
 | Broken or oversized documents | Limits on bytes, pages and pieces; every failure in the reader becomes a plain message | `library.py` | `test_security.py`, `test_app.py` |
 | Endless loops between agents, or an answer that never ends | Limits on model calls for each run, one return to the author at most, and a limit on the length of an answer | `llm.py`, `chat.py` | `test_app.py`, `test_model_limits.py` |
 | Keys leak into logs or errors | Keys are hidden in `repr`; wrong input is not echoed | `settings.py`, `web.py` | `test_security.py` |
+| Deleted text stays behind in the history or the database file | Deleting an item also deletes its runs; SQLite overwrites deleted text; all data can be deleted by group | `store.py`, `wipe.py` | `test_wipe.py` |
 | A weak or changed dependency | `pip-audit` and CodeQL in CI; actions pinned to a commit; weekly update requests | `.github/` | CI |
 
 ## What it does not do

@@ -1,5 +1,5 @@
 import { api, button, el, icon, rich, t, when } from "./common.js";
-import { confirmed, empty } from "./parts.js";
+import { confirmed, empty, say } from "./parts.js";
 
 export const heading = () => [t("pageArchive"), t("leadArchive")];
 
@@ -33,9 +33,33 @@ async function memory(again) {
       button("", async () => { await api(`memory/${note.id}`, "DELETE"); await again(); }, { name: "trash", kind: "quiet danger tiny", label: t("remove") })))) : empty("noMemory"));
 }
 
+const GROUPS = { chats: "pageChats", meetings: "pageMeetings", tasks: "wipeTasks", documents: "documents", memory: "memory" };
+const chosen = new Set(); // kept here, because the page is drawn again whenever the crew reports something
+
+async function wipe(again) {
+  const counts = await api("data");
+  const remove = button(t("wipeButton"), async () => {
+    if (!confirm(t("wipeSure", { names: [...chosen].map((group) => t(GROUPS[group])).join(", ") }))) return;
+    await api("data/delete", "POST", { groups: [...chosen] });
+    chosen.clear();
+    await again();
+    say("wiped");
+  }, { name: "trash", kind: "danger" });
+  const update = () => { remove.disabled = !chosen.size; };
+  const row = (group) => {
+    if (!counts[group]) chosen.delete(group);
+    const box = el("input", { type: "checkbox", name: group, checked: chosen.has(group), disabled: !counts[group] });
+    box.addEventListener("change", () => { if (box.checked) chosen.add(group); else chosen.delete(group); update(); });
+    return el("li", {}, el("label", { className: "check" }, box, `${t(GROUPS[group])} (${counts[group]})`));
+  };
+  const rows = Object.keys(GROUPS).map(row);
+  update();
+  return el("section", { className: "card" }, el("p", { className: "small muted", textContent: t("wipeHint") }), el("ul", { className: "list" }, ...rows), el("div", { className: "row" }, remove));
+}
+
 export async function draw(page, again, part) {
-  const inMemory = part === "memory";
-  const tabs = el("div", { className: "tabs", role: "tablist" }, ...[[false, "documents", "archive"], [true, "memory", "archive/memory"]].map(([own, key, hash]) =>
-    el("button", { type: "button", role: "tab", ariaSelected: String(own === inMemory), textContent: t(key), onclick: () => { location.hash = hash; } })));
-  page.replaceChildren(tabs, inMemory ? await memory(again) : await documents(again, part));
+  const tab = ["memory", "wipe"].includes(part) ? part : "";
+  const tabs = el("div", { className: "tabs", role: "tablist" }, ...[["", "documents", "archive"], ["memory", "memory", "archive/memory"], ["wipe", "wipeTab", "archive/wipe"]].map(([own, key, hash]) =>
+    el("button", { type: "button", role: "tab", ariaSelected: String(own === tab), textContent: t(key), onclick: () => { location.hash = hash; } })));
+  page.replaceChildren(tabs, tab === "memory" ? await memory(again) : tab === "wipe" ? await wipe(again) : await documents(again, part));
 }

@@ -138,6 +138,13 @@ class Library:
             self._documents.pop(key, None)
         return True
 
+    def clear(self) -> None:
+        """Delete every document, damaged and half-written files too."""
+        with self._lock:
+            for path in [*self._folder.glob("*.json"), *self._folder.glob("*.tmp")]:
+                path.unlink(missing_ok=True)
+            self._documents = {}
+
     def search(self, query: str, limit: int = 5) -> list[Source]:
         """The best pieces by BM25. A piece that shares no word with the query is never returned."""
         pieces = [

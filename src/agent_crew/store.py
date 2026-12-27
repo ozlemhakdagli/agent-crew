@@ -21,6 +21,7 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._db = sqlite3.connect(path, check_same_thread=False)
+        self._db.execute("pragma secure_delete = on")  # deleted text is overwritten in the file
         with self._lock, self._db:
             self._db.execute(
                 "create table if not exists items (kind text, id text, created text, body text, primary key (kind, id))"
@@ -73,8 +74,18 @@ class Store:
             if not self._db.execute("delete from items where kind = ? and id = ?", (kind, item_id)).rowcount:
                 raise NotFound("not_found")
 
-    def all(self, kind: str, limit: int = 500, since: str = "") -> list[dict]:
-        """Newest first."""
+    def clear(self, kind: str, field: str = "", value: str = "") -> None:
+        """Delete every item of a kind, or only those with this value in a field."""
+        query = "delete from items where kind = ? and (? = '' or json_extract(body, '$.' || ?) = ?)"
+        with self._lock, self._db:
+            self._db.execute(query, (kind, field, field or "id", value))
+
+    def count(self, kind: str) -> int:
+        with self._lock:
+            return self._db.execute("select count(*) from items where kind = ?", (kind,)).fetchone()[0]
+
+    def all(self, kind: str, limit: int = -1, since: str = "") -> list[dict]:
+        """Newest first. Without a limit nothing is left out."""
         query = "select body from items where kind = ? and created >= ? order by created desc, rowid desc limit ?"
         with self._lock:
             return [json.loads(row[0]) for row in self._db.execute(query, (kind, since, limit)).fetchall()]

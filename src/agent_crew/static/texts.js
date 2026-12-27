@@ -34,6 +34,8 @@ export const texts = {
     documents: "Belgeler", memory: "Hafıza", upload: "Belge ekle", uploadHint: "PDF, TXT ya da MD. {logbook} bu belgelerde arar.", noDocuments: "Henüz belge yok.", pieces: "{n} parça", word: "Word",
     memoryHint: "Ekibin hep aklında tutacağı kısa bilgiler. Kararların da buraya yazılır.", memoryPlaceholder: "ör. Raporlar pazartesi teslim edilir", noMemory: "Ekip henüz bir şey hatırlamıyor.",
     sure: "Silinsin mi? Geri alınamaz.",
+    wipeTab: "Verileri sil", pageChats: "Sohbetler", wipeTasks: "İşler ve öneriler", wipeButton: "Seçilenleri sil", wiped: "Seçilen veriler silindi.",
+    wipeHint: "Seçtiklerin ve iş geçmişindeki izleri bu bilgisayardan silinir. Tema, dil ve ajan ayarların kalır.", wipeSure: "Hepsi silinecek: {names}. Geri alınamaz. Emin misin?",
   },
   en: {
     title: "Agent Crew", menu: "Menu", language: "Language", theme: "Theme",
@@ -70,5 +72,7 @@ export const texts = {
     documents: "Documents", memory: "Memory", upload: "Add a document", uploadHint: "PDF, TXT or MD. {logbook} searches these.", noDocuments: "No documents yet.", pieces: "{n} pieces", word: "Word",
     memoryHint: "Short facts the crew always keeps in mind. Your decisions are written here too.", memoryPlaceholder: "e.g. Reports are due on Mondays", noMemory: "The crew remembers nothing yet.",
     sure: "Delete this? It cannot be undone.",
+    wipeTab: "Delete data", pageChats: "Chats", wipeTasks: "Tasks and proposals", wipeButton: "Delete selected", wiped: "The selected data was deleted.",
+    wipeHint: "What you select is deleted from this computer, with its traces in the work history. Theme, language and agent settings stay.", wipeSure: "All of this will be deleted: {names}. It cannot be undone. Are you sure?",
   },
 };

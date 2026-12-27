@@ -43,6 +43,10 @@ TEXTS = {
     "always_active": ("{name} her zaman görevde; kapatılamaz.", "{name} is always on duty and cannot be switched off."),
     "already_decided": ("Buna zaten karar verildi.", "This was already decided."),
     "busy": ("Bu iş zaten sürüyor.", "This is already running."),
+    "crew_busy": (
+        "Ekip şu an çalışıyor. Önce işi durdur ya da bitmesini bekle.",
+        "The crew is working. Stop the job or wait for it first.",
+    ),
     "over": ("Toplantı bitti; not eklenemez.", "The meeting is over; no note can be added."),
     "no_members": ("Toplantı için en az iki ajan seç.", "Choose at least two agents for a meeting."),
     "no_tasks": ("Odak için önce açık bir iş ekle.", "Add an open task first to pick a focus."),

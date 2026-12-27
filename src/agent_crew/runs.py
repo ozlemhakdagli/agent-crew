@@ -31,6 +31,11 @@ class Hub:
             self._events.append({"seq": self._last, **event})
             self._news.notify_all()
 
+    def forget(self) -> None:
+        """Drop the kept events; the numbers go on, so open pages do not notice."""
+        with self._news:
+            self._events.clear()
+
     def after(self, seq: int, wait: float = 0) -> dict:
         with self._news:
             if seq:
@@ -91,17 +96,17 @@ class Runner:
         self._hub = hub
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="crew")  # a local model has one pair of hands
         self._active: dict[str, Run] = {}
+        self._gate = threading.Lock()  # no job starts while data is being deleted
         for run in store.all("run"):
             if run["state"] in ("queued", "running"):
                 store.update("run", run["id"], state="failed", error=Message("interrupted").both())
 
     def start(self, kind: str, subject: str, title: str, work: Callable[[Run], None], failed=None) -> dict:
         """`subject` is the chat, task or meeting the run belongs to; `failed` hears about an error."""
-        record = self._store.add(
-            "run", kind=kind, subject=subject, title=title[:200], state="queued", steps=[], error=None
-        )
-        run = Run(record, self._store, self._hub)
-        self._active[run.id] = run
+        body = {"kind": kind, "subject": subject, "title": title[:200], "state": "queued", "steps": [], "error": None}
+        with self._gate:
+            run = Run(self._store.add("run", **body), self._store, self._hub)
+            self._active[run.id] = run
         self._tell(run)
         self._pool.submit(self._work, run, work, failed)
         return {"id": run.id, "state": "queued"}
@@ -119,7 +124,10 @@ class Runner:
             log.exception("run failed")
             error, state = Message("unexpected", name=type(problem).__name__), "failed"
         if error and failed:
-            failed(error, state)
+            try:
+                failed(error, state)
+            except Exception:  # the job has to end all the same, or it would look busy for ever
+                log.exception("the error could not be kept")
         self._active.pop(run.id, None)
         run.save(state=state, error=error.both() if error else None)
         self._tell(run)
@@ -134,6 +142,14 @@ class Runner:
 
     def busy(self, subject: str) -> bool:
         return any(run.record["subject"] == subject for run in list(self._active.values()))
+
+    @contextmanager
+    def quiet(self) -> Iterator[None]:
+        """Holds back new jobs. Refused while one is running or waiting."""
+        with self._gate:
+            if self._active:
+                raise AppError("crew_busy")
+            yield
 
     def close(self) -> None:
         for run in list(self._active.values()):
