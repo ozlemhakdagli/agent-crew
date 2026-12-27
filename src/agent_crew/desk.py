@@ -214,6 +214,10 @@ class Desk:
             return Outcome(self.words("Verilen bilgilerle bir hesap kuramadım.", "I could not set up a sum from this."))
         return Outcome("\n".join(lines))
 
+    def document_names(self) -> str:
+        """The newest documents by name, so that the captain knows what can be looked up."""
+        return ", ".join(re.sub(r"\s+", " ", item["name"])[:60] for item in self._tools.library.items()[:10])
+
     def known(self, query: str) -> str:
         """What the user's documents say, as numbered sources."""
         return self._numbered(self._tools.library.search(query, 3))

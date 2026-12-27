@@ -369,3 +369,9 @@ def test_the_minutes_name_the_agents_by_job_title():
     }
     document = Document(BytesIO(minutes_file({**meeting, "jobs": [], "sources": []})))
     assert "Araştırmacı: Makale var." in [paragraph.text for paragraph in document.paragraphs]
+
+
+def test_the_captain_knows_which_documents_there_are(page):
+    page.client.post("/api/library?name=festival-notes.txt", content=b"The garden holds 120 people.")
+    page.chat("How many people does the garden hold?")
+    assert "festival-notes.txt" in next(system for system, _ in page.model.seen if "Decide who" in system)

@@ -50,6 +50,8 @@ def plan_steps(desk: Desk, material: str) -> list[dict]:
     if not re.search(r"\d", material) and "divider" in available:
         available.remove("divider")  # nothing to calculate without a number
     crew = "\n".join(f"- {agent}: {USES[agent]}" for agent in available)
+    if "logbook" in available and (names := desk.document_names()):
+        crew += f"\nDocuments that logbook can read: {names}. Give it every question they may answer."
     steps = []
     for item in parse_objects(desk.ask("compass", PLAN % crew, material)):
         agent, task = find_agent(item.get("agent")), str(item.get("task") or "").strip()
