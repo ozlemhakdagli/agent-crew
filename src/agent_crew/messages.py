@@ -2,9 +2,18 @@
 
 TEXTS = {
     "budget": ("Çağrı sınırı doldu ({limit}).", "The model call limit was reached ({limit})."),
+    "not_allowed": ("İzin yok.", "Not allowed."),
+    "too_large": ("Gönderilen veri çok büyük.", "The data sent is too large."),
+    "invalid": ("Girilen bilgi eksik ya da hatalı.", "Something in the form is missing or wrong."),
+    "too_many_pages": ("Belge çok uzun; sınır {limit} sayfa.", "The document is too long; the limit is {limit} pages."),
+    "setting_url": ("{name} http ya da https adresi olmalı.", "{name} must be an http or https address."),
     "model_unreachable": (
         "Model sunucusuna ulaşılamadı: {url}. Sunucu açık mı, LLM_BASE_URL doğru mu?",
         "The model server could not be reached: {url}. Is it running, and is LLM_BASE_URL correct?",
+    ),
+    "model_slow": (
+        "Model {seconds} saniyede bitiremedi. LLM_TIMEOUT_SECONDS değerini büyüt ya da daha hızlı bir model kullan.",
+        "The model did not finish in {seconds} seconds. Raise LLM_TIMEOUT_SECONDS or use a faster model.",
     ),
     "model_http": ("Model sunucusu hata döndü: {detail}", "The model server returned an error: {detail}"),
     "model_shape": (
@@ -12,8 +21,8 @@ TEXTS = {
         "The model server's answer was not in the expected form.",
     ),
     "model_cut": (
-        "Model cevabı yarım kaldı; sunucuda bağlam ya da çıktı sınırını büyüt.",
-        "The model's answer was cut off; raise the context or output limit on the server.",
+        "Model cevabı bitiremedi. Yeniden dene; sürerse MAX_ANSWER_TOKENS değerini büyüt.",
+        "The model did not finish its answer. Try again; if it goes on, raise MAX_ANSWER_TOKENS.",
     ),
     "search_limit": ("OpenAlex'in günlük arama sınırı doldu.", "The daily OpenAlex search limit was reached."),
     "search_failed": ("OpenAlex cevap vermedi ({detail}).", "OpenAlex did not answer ({detail})."),

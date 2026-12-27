@@ -17,6 +17,9 @@ PAPER = Source("https://example.org/a", "Drip irrigation", 2024, "Drip irrigatio
 class FakeModel:
     """Answers by what the instruction asks for, so no test needs a real server."""
 
+    def available(self):
+        return True
+
     def __init__(self):
         self.plan: list = []
         self.answers = {

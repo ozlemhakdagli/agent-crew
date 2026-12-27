@@ -13,10 +13,10 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import chat as chats
 from .crew import CREW, SPEAKERS, TEAMS, WORKERS, as_dict
@@ -25,8 +25,9 @@ from .export import document_file, minutes_file
 from .library import MAX_FILE_BYTES, Library
 from .llm import BudgetedModel, HttpChatModel, ServiceUnavailable, parse_list
 from .meeting import Meeting
-from .messages import AppError, NotFound
+from .messages import AppError, Message, NotFound
 from .runs import Hub, Run, Runner
+from .security import secure
 from .settings import Settings, load_settings
 from .sources import SearchFunction, search_openalex
 from .store import Store, now
@@ -114,25 +115,19 @@ def create_app(settings: Settings | None = None, model=None, papers: SearchFunct
         yield
         await run_in_threadpool(runner.close)
 
-    app = FastAPI(title="Agent Crew", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
+    # The usual /docs page loads scripts from another server, so only the plain description is served.
+    app = FastAPI(title="Agent Crew", openapi_url="/api/openapi.json", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.runner = runner
-    # The app has no login, so only pages opened from this computer may talk to it.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
-
-    @app.middleware("http")
-    async def protect(request: Request, call_next):
-        if request.headers.get("sec-fetch-site") == "cross-site" and request.url.path.startswith("/api/"):
-            return JSONResponse({"error": {"tr": "İzin yok.", "en": "Not allowed."}}, status_code=403)
-        response = await call_next(request)
-        if request.url.path != "/api/docs":
-            response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
-            response.headers["Cache-Control"] = "no-cache"
-        return response
+    secure(app, "/api/library", MAX_FILE_BYTES + 1)
 
     @app.exception_handler(AppError)
     async def show_error(request: Request, error: AppError):
         status = 404 if isinstance(error, NotFound) else 503 if isinstance(error, ServiceUnavailable) else 422
         return JSONResponse({"error": error.message.both()}, status_code=status)
+
+    @app.exception_handler(RequestValidationError)
+    async def show_bad_input(request: Request, error: RequestValidationError):
+        return JSONResponse({"error": Message("invalid").both()}, status_code=422)  # the input is not echoed
 
     def tools() -> Tools:
         """Fresh for every run, so each run has its own call limit."""

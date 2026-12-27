@@ -7,3 +7,6 @@ data/
 evaluation/results/
 *.egg-info/
 .ruff_cache/
+.coverage
+.mypy_cache/
+.hypothesis/

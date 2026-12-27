@@ -313,9 +313,23 @@ def test_a_reason_that_only_repeats_the_task_is_dropped(page):
     assert page.call("GET", "/today")["focus"][0]["why"] == ""
 
 
-NAUTICAL = (
-    "Pusula Dürbün Defter Kalem Ajanda Pergel Mercek Mühür Compass Spyglass Logbook Quill Almanac Lens Seal".split()
-)
+NAUTICAL = [
+    "Pusula",
+    "Dürbün",
+    "Defter",
+    "Kalem",
+    "Ajanda",
+    "Pergel",
+    "Mercek",
+    "Mühür",
+    "Compass",
+    "Spyglass",
+    "Logbook",
+    "Quill",
+    "Almanac",
+    "Lens",
+    "Seal",
+]
 
 
 def test_plain_names_are_job_titles_and_every_scene_has_its_own(page):

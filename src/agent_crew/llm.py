@@ -49,6 +49,7 @@ class HttpChatModel:
     def complete(self, system: str, user: str) -> str:
         payload = {
             "temperature": 0.2,
+            "max_tokens": self._settings.max_answer_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
         if self._settings.model:  # LM Studio uses the loaded model when no name is sent
@@ -60,6 +61,8 @@ class HttpChatModel:
         except httpx.HTTPStatusError as error:
             detail = f"{error.response.status_code} {error.response.text[:200]}"
             raise ServiceUnavailable("model_http", detail=detail) from error
+        except (httpx.ReadTimeout, httpx.WriteTimeout) as error:
+            raise ServiceUnavailable("model_slow", seconds=f"{self._settings.timeout_seconds:g}") from error
         except (httpx.HTTPError, httpx.InvalidURL) as error:
             raise ServiceUnavailable("model_unreachable", url=self._settings.base_url) from error
         return _read_answer(response)

@@ -100,6 +100,10 @@ python -m agent_crew.evaluate 3
 - **One person, one computer.** There is no login, so the app only answers to pages opened on the same computer.
 - The sample data in the pictures (a reading festival) is made up. The pictures show real runs.
 
+## Security
+
+The app has no login, so it listens on this computer only and refuses requests from other websites. [The threat model](docs/threat-model.md) lists each risk, what is done about it and the test for it.
+
 ## Project layout
 
 ```
@@ -112,6 +116,7 @@ src/agent_crew/
   runs.py      background jobs and live events
   store.py     one SQLite file
   web.py       the web service
+  security.py  who may talk to the app, size limits, headers
   static/      the page: plain JavaScript, no build step
 ```
 
@@ -119,7 +124,7 @@ src/agent_crew/
 
 ```bash
 pip install -e ".[dev]"
-pytest
+pytest --cov
 ruff check . && ruff format --check .
 ```
 

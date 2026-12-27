@@ -8,12 +8,17 @@ services:
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-}
+      MAX_ANSWER_TOKENS: ${MAX_ANSWER_TOKENS:-}
       MAX_LLM_CALLS: ${MAX_LLM_CALLS:-}
       OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
     volumes:
       - data:/app/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
 volumes:

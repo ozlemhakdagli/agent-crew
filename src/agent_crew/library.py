@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import threading
 import uuid
@@ -19,6 +18,7 @@ from .messages import AppError, NotFound
 from .sources import Source
 
 MAX_FILE_BYTES = 20_000_000
+MAX_PAGES = 2000
 MAX_PIECE_CHARS = 1200
 MAX_PIECES = 3000
 K1, B = 1.5, 0.75  # the usual BM25 constants
@@ -40,7 +40,12 @@ def _pages(name: str, data: bytes) -> list[tuple[int | None, str]]:
     if ending != ".pdf":
         raise AppError("file_type")
     try:
-        return [(number, page.extract_text() or "") for number, page in enumerate(PdfReader(BytesIO(data)).pages, 1)]
+        pages = PdfReader(BytesIO(data)).pages
+        if len(pages) > MAX_PAGES:
+            raise AppError("too_many_pages", limit=MAX_PAGES)
+        return [(number, page.extract_text() or "") for number, page in enumerate(pages, 1)]
+    except AppError:
+        raise
     except Exception as error:  # a broken PDF can fail in many ways inside the reader
         raise AppError("unreadable", name=name) from error
 
@@ -115,7 +120,7 @@ class Library:
             self._folder.mkdir(parents=True, exist_ok=True)
             temporary = self._folder / f"{key}.tmp"
             temporary.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
-            os.replace(temporary, self._folder / f"{key}.json")
+            temporary.replace(self._folder / f"{key}.json")
             self._documents[key] = self._prepare(document)
         return key
 

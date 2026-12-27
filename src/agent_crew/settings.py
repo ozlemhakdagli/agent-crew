@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .messages import AppError
@@ -14,9 +14,10 @@ class Settings:
     # Not "localhost": Windows tries IPv6 first and loses two seconds on every new connection.
     base_url: str = "http://127.0.0.1:1234/v1"
     model: str = ""
-    api_key: str = ""
-    openalex_api_key: str = ""
+    api_key: str = field(default="", repr=False)  # keys never show up in logs
+    openalex_api_key: str = field(default="", repr=False)
     timeout_seconds: float = 120.0
+    max_answer_tokens: int = 4000  # small models can repeat themselves without end
     max_llm_calls: int = 30
     data_dir: Path = Path("data")
 
@@ -46,12 +47,16 @@ def load_settings(env_file: Path = Path(".env")) -> Settings:
             raise AppError("setting", name=name, value=values[name])
         return value
 
+    base_url = (values.get("LLM_BASE_URL") or defaults.base_url).rstrip("/")
+    if not base_url.startswith(("http://", "https://")):
+        raise AppError("setting_url", name="LLM_BASE_URL")
     return Settings(
-        base_url=(values.get("LLM_BASE_URL") or defaults.base_url).rstrip("/"),
+        base_url=base_url,
         model=values.get("LLM_MODEL", defaults.model),
         api_key=values.get("LLM_API_KEY", defaults.api_key),
         openalex_api_key=values.get("OPENALEX_API_KEY", defaults.openalex_api_key),
         timeout_seconds=number("LLM_TIMEOUT_SECONDS", defaults.timeout_seconds, float),
+        max_answer_tokens=number("MAX_ANSWER_TOKENS", defaults.max_answer_tokens, int),
         max_llm_calls=number("MAX_LLM_CALLS", defaults.max_llm_calls, int),
         data_dir=Path(values.get("DATA_DIR") or defaults.data_dir),
     )
