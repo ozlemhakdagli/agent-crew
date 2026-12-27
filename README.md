@@ -79,11 +79,11 @@ Jobs run one at a time in the background, because a local model has one pair of 
 
 | Result | Three rounds of 24 |
 |---|---|
-| Exactly the right agent, nobody extra | 59 / 72 (82%) |
+| Exactly the right agent, nobody extra | 58 / 72 (81%) |
 | Right agent included | 68 / 72 (94%) |
-| Time to decide | 3.2 s |
+| Time to decide | 1.0 s |
 
-The usual slip is one agent too many, which costs time but not the answer. One question, "who is in this crew?", went to the archivist all three times instead of the captain.
+The usual slip is one agent too many, which costs time but not the answer. One question, "who is in this crew?", went to the archivist instead of the captain.
 
 The rules and the plan prompt were adjusted while looking at these same requests, so expect somewhat lower results on new ones. A longer, more detailed prompt did worse than the short one (18 against 22 of 24 in single rounds), which is why the rest is done with code.
 

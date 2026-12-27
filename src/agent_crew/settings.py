@@ -11,7 +11,8 @@ from .messages import AppError
 
 @dataclass(frozen=True)
 class Settings:
-    base_url: str = "http://localhost:1234/v1"
+    # Not "localhost": Windows tries IPv6 first and loses two seconds on every new connection.
+    base_url: str = "http://127.0.0.1:1234/v1"
     model: str = ""
     api_key: str = ""
     openalex_api_key: str = ""
