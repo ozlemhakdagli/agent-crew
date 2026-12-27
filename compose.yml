@@ -4,6 +4,7 @@ services:
     ports:
       - "127.0.0.1:8030:8030" # only this computer: the app has no login
     environment:
+      TZ: ${TZ:-UTC} # dates and "today" follow this time zone
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:1234/v1}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
