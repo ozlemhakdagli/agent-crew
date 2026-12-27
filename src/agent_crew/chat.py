@@ -9,7 +9,8 @@ from langgraph.graph import END, START, StateGraph
 
 from .crew import CREW, WORKERS, find_agent
 from .desk import Desk, Outcome, active
-from .llm import parse_objects
+from .llm import ServiceUnavailable, UnusableAnswer, parse_objects
+from .messages import Message
 
 MAX_STEPS = 3
 PLAN = (
@@ -39,6 +40,7 @@ class State(TypedDict, total=False):
     outcomes: list[Outcome]
     note: str
     reviewed: bool
+    unchecked: bool
     answer: str
 
 
@@ -94,7 +96,10 @@ def answer(desk: Desk, history: list[dict]) -> dict:
         last = state["done"][-1]
         with desk.run.step("lens", desk.words("Yapılan işi inceliyor", "Reviewing the work")) as step:
             material = f"Request: {desk.request}\n\nWork:\n<data>{last['text']}</data>"
-            found = next(iter(parse_objects(desk.ask("lens", REVIEW, material))), {})
+            try:
+                found = next(iter(parse_objects(desk.ask("lens", REVIEW, material))), {})
+            except (ServiceUnavailable, UnusableAnswer):  # the work is done; a failed review must not throw it away
+                return {"note": "", "reviewed": True, "unchecked": True}
             note = str(found.get("note") or "").strip()[:500]
             redo = str(found.get("verdict") or "").strip().lower() == "redo" and bool(note)
             step["note"] = note if redo else ""
@@ -140,6 +145,8 @@ def answer(desk: Desk, history: list[dict]) -> dict:
     state = graph.compile().invoke({})
 
     warnings = desk.audit(state["answer"], any(o.cites for o in state["outcomes"])) if state["done"] else []
+    if state.get("unchecked"):
+        warnings.append(Message("not_reviewed").both())
     proposals = desk.propose([proposal for outcome in state["outcomes"] for proposal in outcome.proposals])
     return {
         "text": state["answer"],

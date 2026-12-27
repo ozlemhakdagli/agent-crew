@@ -71,6 +71,7 @@ Every setting is optional. To change one, copy `.env.example` to `.env` and edit
 | `LLM_MODEL` | empty | Model name. LM Studio can leave it empty and use the loaded model; Ollama needs a name. |
 | `LLM_API_KEY` | empty | Key for the model server, if it asks for one. |
 | `LLM_TIMEOUT_SECONDS` | `120` | Seconds to wait for the model. |
+| `LLM_REASONING_EFFORT` | `none` | How long the model thinks before each answer. Small models can think in circles; `default` leaves it to the server. |
 | `MAX_ANSWER_TOKENS` | `4000` | Longest answer of the model. |
 | `MAX_LLM_CALLS` | `30` | Model calls allowed for one chat message, task or meeting. |
 | `TZ` | `UTC` | Docker only: your time zone, such as `Europe/Istanbul`, so that times and "today" are right. |

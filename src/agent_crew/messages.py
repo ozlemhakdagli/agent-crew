@@ -61,6 +61,10 @@ TEXTS = {
     "unknown_source": ("Olmayan kaynak numarası: {numbers}", "Source numbers that do not exist: {numbers}"),
     "approved_note": ("Karar: {title} Onaylandı.", "Decision: {title} Approved."),
     "rejected_note": ("Karar: {title} Reddedildi.", "Decision: {title} Rejected."),
+    "not_reviewed": (
+        "Değerlendirme yapılamadı; metni kendin kontrol et.",
+        "The review could not be done; check the text yourself.",
+    ),
     "uncited": ("Kaynaklar bulundu ama cevapta hiçbiri gösterilmedi.", "Sources were found but none is cited."),
 }
 

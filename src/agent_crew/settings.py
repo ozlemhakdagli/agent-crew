@@ -19,6 +19,7 @@ class Settings:
     timeout_seconds: float = 120.0
     max_answer_tokens: int = 4000  # small models can repeat themselves without end
     max_llm_calls: int = 30
+    reasoning_effort: str = "none"  # small models can think in circles; "default" leaves it to the server
     data_dir: Path = Path("data")
 
 
@@ -58,5 +59,6 @@ def load_settings(env_file: Path = Path(".env")) -> Settings:
         timeout_seconds=number("LLM_TIMEOUT_SECONDS", defaults.timeout_seconds, float),
         max_answer_tokens=number("MAX_ANSWER_TOKENS", defaults.max_answer_tokens, int),
         max_llm_calls=number("MAX_LLM_CALLS", defaults.max_llm_calls, int),
+        reasoning_effort=values.get("LLM_REASONING_EFFORT") or defaults.reasoning_effort,
         data_dir=Path(values.get("DATA_DIR") or defaults.data_dir),
     )

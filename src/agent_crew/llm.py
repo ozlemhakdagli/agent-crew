@@ -33,6 +33,7 @@ class HttpChatModel:
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
         self._settings = settings
         self._transport = transport
+        self._effort = "" if settings.reasoning_effort == "default" else settings.reasoning_effort
 
     def _client(self, timeout: float) -> httpx.Client:
         key = self._settings.api_key
@@ -56,7 +57,13 @@ class HttpChatModel:
             payload["model"] = self._settings.model
         try:
             with self._client(self._settings.timeout_seconds) as client:
-                response = client.post(f"{self._settings.base_url}/chat/completions", json=payload)
+                url = f"{self._settings.base_url}/chat/completions"
+                effort = {"reasoning_effort": self._effort} if self._effort else {}
+                response = client.post(url, json=payload | effort)
+                if effort and response.status_code in (400, 422):  # not every server knows this field
+                    response = client.post(url, json=payload)
+                    if response.is_success:
+                        self._effort = ""
                 response.raise_for_status()
         except httpx.HTTPStatusError as error:
             detail = f"{error.response.status_code} {error.response.text[:200]}"
