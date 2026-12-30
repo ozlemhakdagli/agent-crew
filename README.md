@@ -18,7 +18,7 @@ A crew of eight AI agents for one person. You write a job in a web page, a coord
   <img src="assets/images/today.png" alt="Today page with tasks, a waiting proposal and the last meeting" width="49%" />
   <img src="assets/images/meeting.png" alt="A finished meeting with its summary" width="49%" />
 </p>
-<p align="center"><sub>Screenshots use made-up notes about a reading festival. The answers are real answers of a local model.</sub></p>
+<p align="center"><sub>Screenshots use made-up notes about a software release. The answers are real answers of a local model.</sub></p>
 
 ## Features
 
