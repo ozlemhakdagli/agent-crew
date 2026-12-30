@@ -55,6 +55,17 @@ def test_a_very_small_result_is_not_shown_as_zero():
         ("2027-03-14", "14.03.2027", True),
         ("15.03.2027", "2027-03-14", False),
         ("2.0", "version 2.0", True),
+        ("09.03.2027", "9 March 2027", True),
+        ("2027-03-09", "9 March 2027", True),
+        ("12.10.2027", "12 October 2027", True),
+        ("2027-11-12", "12 Kasım 2027", True),
+        ("12.10.2027", "12 November 2027", False),
+        ("10 photos", "Çekim için", False),
+        ("08:30", "08.30", True),
+        ("8:30", "08.30", True),
+        ("18:00", "18.00", True),
+        ("08:45", "08.30", False),
+        ("0.35", "35", False),
     ],
 )
 def test_a_number_is_supported_only_by_the_same_number(text, evidence, supported):

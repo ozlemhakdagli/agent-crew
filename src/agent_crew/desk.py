@@ -81,7 +81,11 @@ class Desk:
     def audit(self, text: str, cites: bool) -> list[dict]:
         title = self.words("Sayılar ve kaynaklar denetleniyor", "Checking numbers and sources")
         with self.run.step("seal", title):
-            return [problem.both() for problem in audit(text, "\n".join(self._evidence), len(self.sources), cites)]
+            return [problem.both() for problem in audit(text, self.evidence(), len(self.sources), cites)]
+
+    def evidence(self) -> str:
+        """Everything that can support a number in this run."""
+        return "\n".join(self._evidence)
 
     def support(self, text: str) -> None:
         """Remember text that did not come from the model, so its numbers count as supported."""
@@ -219,7 +223,7 @@ class Desk:
             lines.append(f"- {item.get('label') or ''}: {expression} = **{result}**{' ' + unit if unit else ''}")
             # A result is only as good as its inputs: made-up amounts stay unsupported and the audit names them.
             inputs = re.sub(r"(?<![\d.])0?\.\d+", lambda share: show_number(float(share[0]) * 100, "en"), expression)
-            if not unsupported(inputs, "\n".join(self._evidence)):
+            if not unsupported(inputs, self.evidence()):
                 self.support(f"{expression} {result}")
         if not lines:
             return Outcome(self.words("Verilen bilgilerle bir hesap kuramadım.", "I could not set up a sum from this."))

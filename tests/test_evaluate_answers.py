@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from conftest import FakeModel
 
-from agent_crew.evaluate_answers import admits_gap, contains, interval, measure
+from agent_crew.evaluate_answers import admits_gap, changed_numbers, contains, interval, measure
 
 FOLDER = Path(__file__).parent.parent / "evaluation"
 
@@ -64,7 +64,13 @@ def test_the_whole_crew_answers_and_code_counts_the_facts(tmp_path):
     assert first["agents"] == ["logbook"]
     assert first["calls"] == 4  # plan, search words, work, review
     assert second["admits"] is False
+    assert "at most 120 people" in first["evidence"]
     assert second["warnings"]  # 900 is in no document
+
+
+def test_changed_numbers_are_counted_without_source_and_list_numbers():
+    row = {"text": "1. It holds 120 people [1].\n2. It has 15 trees and 3 doors [12].", "evidence": "120 15 16 3 12"}
+    assert changed_numbers([row]) == (1, 2)  # 121 is noticed; 16 is in the documents too; 3 is never checked
 
 
 def test_every_expected_fact_is_really_in_the_documents():

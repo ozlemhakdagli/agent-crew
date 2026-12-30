@@ -131,14 +131,17 @@ An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tu
 | :--- | :--- | :--- |
 | Every expected fact in the answer | 30 / 30 | 89% to 100% |
 | Says that the documents do not answer | 8 / 8 | 68% to 100% |
+| Wrong numbers that the auditor notices | 41 / 60 | 56% to 79% |
 
-The first measurement found that the archivist missed documents written in another language than the question. The archivist, the writer and the meetings now search with words in both languages, which costs one more model call for each search. Three of these questions led to that change, and the documents are short, so expect lower results on your own files. Run it with `python -m agent_crew.evaluate_answers`; it also saves every answer, because code can find a fact but cannot judge a sentence.
+The first measurement found that the archivist missed documents written in another language than the question. The archivist, the writer and the meetings now search with words in both languages, which costs one more model call for each search. Three of these questions led to that change, and the documents are short, so expect lower results on your own files. For the last row, code makes each number of two or more digits in those answers wrong by one. The auditor misses it when the wrong number stands somewhere else in the material. It gave no warning on the right answers.
+
+Run it with `python -m agent_crew.evaluate_answers`; it also saves every answer, because code can find a fact but cannot judge a sentence.
 
 ## Limitations
 
 - Small models write weak text and repeat each other in meetings. Read the results, not only the summary.
 - The crew cannot see news, weather or prices. It searches only your documents and academic papers.
-- The auditor finds a number without a source, but not a wrong sentence without numbers.
+- The auditor finds a number that the material never mentions. It does not notice a number from the material in the wrong place, a wrong single digit, or a wrong sentence without numbers.
 - One person, one computer: there is no login.
 
 ## Repository contents

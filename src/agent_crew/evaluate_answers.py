@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from .chat import answer
+from .checks import CITATION, LIST_NUMBER, NUMBER, unsupported
 from .desk import Desk, Tools
 from .library import Library
 from .llm import BudgetedModel, HttpChatModel, UnusableAnswer
@@ -61,6 +62,18 @@ def interval(right: int, count: int) -> tuple[float, float]:
     return (middle - spread) / (1 + z * z / count), (middle + spread) / (1 + z * z / count)
 
 
+def changed_numbers(rows: list[dict]) -> tuple[int, int]:
+    """Make every number in the answers wrong by one in its last digit: how many does the auditor notice?"""
+    noticed = count = 0
+    for row in rows:
+        text = LIST_NUMBER.sub("", CITATION.sub("", row["text"]))
+        for number in NUMBER.findall(text):
+            if len(number) > 1:  # single digits are never checked
+                count += 1
+                noticed += bool(unsupported(number[:-1] + str((int(number[-1]) + 1) % 10), row["evidence"]))
+    return noticed, count
+
+
 def measure(cases: list[dict], documents: dict[str, str], model, folder: Path) -> list[dict]:
     store = Store(folder / "crew.db")
     library = Library(folder / "library")
@@ -70,11 +83,10 @@ def measure(cases: list[dict], documents: dict[str, str], model, folder: Path) -
     for case in cases:
         counted = BudgetedModel(model, 30)
         run = Run(store.add("run", kind="chat", subject="", steps=[]), store, Hub())
+        desk = Desk(Tools(counted, lambda query: [], library, store), run, case["language"], case["question"])
         began = time.perf_counter()
         try:
-            result = answer(
-                Desk(Tools(counted, lambda query: [], library, store), run, case["language"], case["question"]), []
-            )
+            result = answer(desk, [])
         except UnusableAnswer as error:  # a bad answer is a result; an outage ends the measurement
             result = {"text": "", "agents": [], "warnings": [error.message.both()]}
         missing = [fact for fact in case["facts"] if not contains(result["text"], fact)]
@@ -84,6 +96,7 @@ def measure(cases: list[dict], documents: dict[str, str], model, folder: Path) -
                 "text": result["text"],
                 "agents": result["agents"],
                 "warnings": result["warnings"],
+                "evidence": desk.evidence(),
                 "found": len(case["facts"]) - len(missing),
                 "missing": missing,
                 "admits": admits_gap(result["text"]),
@@ -120,6 +133,8 @@ def main() -> None:
     print(_share("Complete answers", sum(not row["missing"] for row in asked), len(asked)))
     print(f"Facts found: {sum(row['found'] for row in asked)}/{sum(len(row['facts']) for row in asked)}")
     print(_share("Says that the documents do not answer", sum(row["admits"] for row in open_ones), len(open_ones)))
+    if (changed := changed_numbers(asked))[1]:
+        print(_share("Wrong numbers that the auditor notices", *changed))
     seconds, calls = (sum(row[key] for row in rows) / len(rows) for key in ("seconds", "calls"))
     print(f"Average: {seconds:.1f} s, {calls:.1f} calls")
     results = FOLDER / "results"  # not committed

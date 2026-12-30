@@ -11,7 +11,11 @@ from .messages import Message
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 DATE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")  # 14.03.2027 is the same day as 2027-03-14
+# Only the months with two digits: single digits are not checked.
+MONTHS = {"october": "10", "ekim": "10", "november": "11", "kasım": "11", "december": "12", "aralık": "12"}
+CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\b")  # 08:30 is written 08.30 in Turkish
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+LIST_NUMBER = re.compile(r"(?m)^\s*\d+[.)]\s")
 OPERATORS = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
@@ -26,18 +30,20 @@ def _forms(number: str) -> set[str]:
     """1.250,50 and 1250.5 are the same number. Three digits after a lone separator can be thousands or decimals."""
     *whole, part = re.split(r"[.,]", number)
     if not whole:
-        return {number}
-    forms = {f"{''.join(whole)}.{part}".rstrip("0").rstrip(".")}
+        return {number.lstrip("0") or "0"}  # 09.03 and 9 March name the same day
+    joined = "".join(whole).lstrip("0") or "0"
+    forms = {f"{joined}.{part}".rstrip("0").rstrip(".")}
     if len(part) == 3:
-        forms.add("".join(whole) + part)
+        forms.add((joined + part).lstrip("0") or "0")
     return forms
 
 
 def unsupported(text: str, evidence: str) -> list[str]:
     """Numbers in the text that the evidence never mentions. Single digits are too common to mean anything."""
-    text, evidence = (DATE.sub(r"\1 \2 \3", part) for part in (text, evidence))
+    text, evidence = (CLOCK.sub(r"\1.\2", DATE.sub(r"\1 \2 \3", part)) for part in (text, evidence))
     known = {form for number in NUMBER.findall(evidence) for form in _forms(number)}
-    return [number for number in NUMBER.findall(text) if len(number) > 1 and not _forms(number) & known]
+    known |= {number for month, number in MONTHS.items() if re.search(rf"\b{month}", evidence.lower())}
+    return [number for number in NUMBER.findall(text) if len(number.lstrip("0")) > 1 and not _forms(number) & known]
 
 
 def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Message]:
@@ -47,7 +53,7 @@ def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Me
         problems.append(Message("unknown_source", numbers=", ".join(map(str, unknown))))
     if cites and sources and not cited:
         problems.append(Message("uncited"))
-    body = re.sub(r"(?m)^\s*\d+[.)]\s", "", CITATION.sub("", text))  # list numbers are not claims
+    body = LIST_NUMBER.sub("", CITATION.sub("", text))  # list numbers are not claims
     loose = unsupported(body, evidence)
     if loose:
         problems.append(Message("number", numbers=", ".join(dict.fromkeys(loose))))
