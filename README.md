@@ -117,8 +117,9 @@ The steps are a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Th
 
 | Result | One round of 24 |
 | :--- | :--- |
-| Exactly the right agent | 24 / 24 |
-| Average time on a CPU | 9.5 s |
+| Exactly the right agent | 23 / 24 |
+| Right agent included | 24 / 24 |
+| Average time on a CPU | 10.8 s |
 
 An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tuned on these same requests, so expect somewhat lower results on new ones. Run it again, with the model server on this computer, with `python -m agent_crew.evaluate`. A number after it repeats the round, because answers vary a little.
 
