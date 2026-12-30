@@ -389,3 +389,16 @@ def test_the_captain_keeps_questions_about_the_users_tasks(page):
     plan = next(system for system, _ in page.model.seen if "Decide who should handle" in system)
     assert "You see the user's task list yourself" in plan
     assert "never about the user's tasks" in plan
+
+
+def test_the_crew_admits_that_it_cannot_see_the_news(page):
+    page.chat("Bugünkü haberleri özetle")
+    plan = next(system for system, _ in page.model.seen if "Decide who should handle" in system)
+    reply = next(system for system, _ in page.model.seen if "Answer the user directly" in system)
+    assert "not for news" in plan and "nobody in the crew can look up" in plan
+    assert "Never guess it" in reply
+
+
+def test_numbers_in_the_captains_own_answer_are_checked_too(page):
+    page.model.answers["Answer the user directly"] = "Dolar bugün 57,40 TL."
+    assert "57,40" in page.chat("Dolar kaç TL?")["messages"][1]["warnings"][0]["tr"]

@@ -9,7 +9,7 @@ from .approvals import waiting
 from .crew import CREW, as_dict, settings_of
 from .store import Store
 
-MEETING_KEYS = ("id", "created", "title", "state", "stage", "summary", "members")
+MEETING_KEYS = ("id", "created", "title", "state", "summary")
 
 
 def tasks_by_date(store: Store) -> list[dict]:
@@ -26,7 +26,6 @@ def meeting_rows(store: Store) -> list[dict]:
     return [
         {
             **{key: meeting[key] for key in MEETING_KEYS},
-            "jobs": [sum(bool(job["result"]) for job in meeting["jobs"]), len(meeting["jobs"])],
             "waiting": len(open_ids.intersection(meeting["approvals"])),
         }
         for meeting in store.all("meeting")
@@ -62,18 +61,10 @@ def today(store: Store) -> dict:
     day = str(date.today())
     tasks = tasks_by_date(store)
     focus = store.find("focus", day)
-    steps = [step for run in runs_of(store, day) for step in run["steps"]]
     return {
-        "date": day,
         "tasks": [task for task in tasks if task["state"] != "done"],
         "waiting": waiting(store),
         "focus": focus and focus["items"],
         "meeting": next((meeting for meeting in meeting_rows(store) if meeting["summary"]), None),
-        "steps": len(steps),
-        "seconds": round(sum(step["seconds"] for step in steps), 1),
-        "done": sum(task["state"] == "done" and _finished_on(task) == day for task in tasks),
+        "steps": sum(len(run["steps"]) for run in runs_of(store, day)),
     }
-
-
-def _finished_on(task: dict) -> str:
-    return ((task["result"] or {}).get("at") or "")[:10]

@@ -18,9 +18,8 @@ class AgentChange(BaseModel):
 
 @router.get("")
 def crew(app: App):
-    days = last_week()
-    agents = crew_rows(app.store, days)
-    return {"teams": TEAMS, "agents": agents, "days": days, "speakers": SPEAKERS, "workers": WORKERS}
+    agents = crew_rows(app.store, last_week())
+    return {"teams": TEAMS, "agents": agents, "speakers": SPEAKERS, "workers": WORKERS}
 
 
 @router.put("/{agent}")

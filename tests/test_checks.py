@@ -35,3 +35,9 @@ def test_lists_are_found_inside_other_text():
     assert parse_list('Plan: ```json\n["a", "b"]\n```') == ["a", "b"]
     assert parse_objects('{"agent": "quill"}') == [{"agent": "quill"}]
     assert parse_list("no list") == [] and parse_list("[broken") == []
+
+
+def test_a_very_small_result_is_not_shown_as_zero():
+    assert show_number(calculate("1/300"), "en") == "0.0033"
+    assert show_number(calculate("-2*0.001"), "tr") == "-0,002"
+    assert show_number(0.0, "en") == "0"

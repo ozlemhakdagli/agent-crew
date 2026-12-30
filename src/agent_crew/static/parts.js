@@ -3,7 +3,7 @@
 import { $, api, both, button, dueText, el, icon, nameWith, notify, rich, seconds, t } from "./common.js";
 import { working } from "./live.js";
 
-export let crew = { agents: [], teams: {}, speakers: [], workers: [], days: [] };
+export let crew = { agents: [], teams: {}, speakers: [], workers: [] };
 export const loadCrew = async () => {
   crew = await api("crew");
   nameWith((id) => (agent(id) ? nameOf(id) : ""));

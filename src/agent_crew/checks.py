@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import math
 import operator
 import re
 
@@ -71,5 +72,7 @@ def calculate(expression: str) -> float:
 
 
 def show_number(value: float, language: str) -> str:
-    text = f"{value:,.2f}".rstrip("0").rstrip(".") if value % 1 else f"{value:,.0f}"
+    """Two decimals; a result below 0.01 keeps its first two digits, so that it does not look like zero."""
+    decimals = 1 - math.floor(math.log10(abs(value))) if 0 < abs(value) < 0.01 else 2
+    text = f"{value:,.{decimals}f}".rstrip("0").rstrip(".")
     return text.translate(str.maketrans(",.", ".,")) if language == "tr" else text

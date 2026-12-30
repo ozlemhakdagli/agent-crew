@@ -22,10 +22,10 @@ PLAN = (
     '[{"agent": "short name", "task": "what exactly to do"}]. Use as few agents as possible, usually one. '
     "Answer [] when you can reply yourself: greetings, opinions, questions about this crew or about who you are. "
     "You see the user's task list yourself, so also answer [] when they ask what they have to do, what is due or what "
-    "is late."
+    "is late. Also answer [] for news, weather, prices and other current facts: nobody in the crew can look up those."
 )
 USES = {
-    "spyglass": "finds academic papers and evidence on a topic",
+    "spyglass": "finds academic papers and evidence on a topic; not for news or current events",
     "logbook": "answers from the user's own uploaded documents, notes and earlier decisions",
     "quill": "writes a text: e-mail, report, summary, announcement",
     "almanac": "turns a goal into tasks with dates",
@@ -36,13 +36,15 @@ REVIEW = (
     '{"verdict": "good", "note": ""}. Use the verdict "redo" only when something important is missing or wrong, and '
     "say in the note, in one or two sentences, what to fix."
 )
-
-
 COMBINE = (
     "Combine the findings into one short answer to the request. Do not name who found what and do not "
     "repeat yourself. Keep source numbers such as [1] as they are."
 )
-REPLY = "Answer the user directly and briefly. You know the situation below. Do not promise work that nobody started."
+REPLY = (
+    "Answer the user directly and briefly. You know the situation below. Do not promise work that nobody started. "
+    "You have no access to news, weather, prices or anything else that is current. Never guess it: say that you cannot "
+    "look it up."
+)
 CHECKABLE = ("spyglass", "logbook", "quill")
 
 
@@ -171,7 +173,7 @@ def answer(desk: Desk, history: list[dict]) -> dict:
     state = GRAPH.invoke({}, context=Context(desk, talk))
 
     done, outcomes = state["done"], state["outcomes"]
-    warnings = desk.audit(state["answer"], any(outcome.cites for outcome in outcomes)) if done else []
+    warnings = desk.audit(state["answer"], any(outcome.cites for outcome in outcomes))
     if state.get("unchecked"):
         warnings.append(Message("not_reviewed").both())
     proposals = [proposal for outcome in outcomes for proposal in outcome.proposals]

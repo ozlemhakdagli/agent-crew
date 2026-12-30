@@ -6,7 +6,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-A crew of eight AI agents for one person. You write a job in a web page, a coordinator gives it to the right agents, and nothing is saved until you approve it. It runs on your own computer with a local language model. The interface is available in English and Turkish.
+A crew of eight AI agents for one person. You write a job in a web page, a coordinator gives it to the right agents, and its drafts, tasks and decisions wait for your approval. It runs on your own computer with a local language model. The interface is available in English and Turkish.
 
 <p align="center">
   <img src="assets/images/crew.png" alt="The crew map while an agent works" width="100%" />
@@ -29,7 +29,7 @@ A crew of eight AI agents for one person. You write a job in a web page, a coord
 - Documents: search in your own PDF, TXT and MD files
 - Memory: short facts and decisions that the crew keeps in mind
 - Live map of who is working, and a replay of the last job
-- Checks by code: sums, dates, source numbers, and numbers that appear in no source
+- Work done by code, not by the model: sums, due dates, and the check for numbers and source numbers without support
 - Delete data by group: chats, meetings, tasks, documents or memory
 - Ten themes
 
@@ -125,6 +125,7 @@ An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tu
 ## Limitations
 
 - Small models write weak text and repeat each other in meetings. Read the results, not only the summary.
+- The crew cannot see news, weather or prices. It searches only your documents and academic papers.
 - The auditor finds a number without a source, but not a wrong sentence without numbers.
 - One person, one computer: there is no login.
 
