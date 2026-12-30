@@ -13,9 +13,20 @@ import * as meetings from "./meetings.js";
 import * as tasks from "./tasks.js";
 import * as today from "./today.js";
 
-const PAGES = [["today", "sun", today], ["chat", "chat", chat], ["crew", "people", crew], ["meetings", "table", meetings], ["tasks", "tasks", tasks], ["decisions", "check", decisions], ["archive", "books", archive]];
+const PAGES = [
+  ["today", "sun", today],
+  ["chat", "chat", chat],
+  ["crew", "people", crew],
+  ["meetings", "table", meetings],
+  ["tasks", "tasks", tasks],
+  ["decisions", "check", decisions],
+  ["archive", "books", archive],
+];
 const key = (id) => `page${id[0].toUpperCase()}${id.slice(1)}`;
-const here = () => { const [id, part] = location.hash.slice(1).split("/"); return [PAGES.find(([page]) => page === id) ?? PAGES[0], part]; };
+const here = () => {
+  const [id, part] = location.hash.slice(1).split("/");
+  return [PAGES.find(([page]) => page === id) ?? PAGES[0], part];
+};
 
 let turn = 0;
 let late = null;
@@ -24,7 +35,8 @@ async function show() {
   const mine = ++turn;
   const [[id, , page], part] = here();
   for (const link of document.querySelectorAll("#menu a")) {
-    if (link.hash === `#${id}`) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+    if (link.hash === `#${id}`) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   }
   // Drawn aside first, so that a slow answer never overwrites a newer page.
   const sheet = el("div", { id: "page", className: "page" });
@@ -32,8 +44,15 @@ async function show() {
   try {
     const old = $("page");
     sheet.dataset.at = location.hash;
-    if (old.dataset.at === location.hash) { await page.draw(old, show, part); if (mine === turn) old.scrollTop = top; }
-    else { await page.draw(sheet, show, part); if (mine !== turn) return; old.replaceWith(sheet); page.live?.(); }
+    if (old.dataset.at === location.hash) {
+      await page.draw(old, show, part);
+      if (mine === turn) old.scrollTop = top;
+    } else {
+      await page.draw(sheet, show, part);
+      if (mine !== turn) return;
+      old.replaceWith(sheet);
+      page.live?.();
+    }
   } catch (error) {
     if (!error.tr) throw error;
     if (mine === turn) notify(error);
@@ -51,37 +70,72 @@ function showSoon() {
   clearTimeout(late);
   late = setTimeout(() => {
     const field = document.activeElement;
-    const typing = $("page").contains(field) && field.matches("input[type=text], input[type=date], textarea, select") && (field.value || field.matches("select")) && !here()[0][0].startsWith("chat");
-    if (typing) showSoon(); else show();
+    const typing =
+      $("page").contains(field) &&
+      field.matches("input[type=text], input[type=date], textarea, select") &&
+      (field.value || field.matches("select")) &&
+      !here()[0][0].startsWith("chat");
+    if (typing) showSoon();
+    else show();
   }, 150);
 }
 
-async function count() { waitingCount((await api("approvals")).filter((item) => item.state === "waiting").length); }
+async function count() {
+  waitingCount((await api("approvals")).filter((item) => item.state === "waiting").length);
+}
 
 function showBusy() {
   const [id, step] = [...working].at(-1) ?? [];
   $("busy").hidden = !id;
-  if (id) $("busy").replaceChildren(icon("play"), el("span", { textContent: `${nameOf(id)}: ${step.title}`, title: step.title }));
+  if (id)
+    $("busy").replaceChildren(
+      icon("play"),
+      el("span", { textContent: `${nameOf(id)}: ${step.title}`, title: step.title }),
+    );
 }
 
 function drawMenu() {
-  $("menu").replaceChildren(...PAGES.map(([id, image]) => el("li", {}, el("a", { href: `#${id}` }, icon(image), el("span", { textContent: t(key(id)) }),
-    id === "decisions" && el("span", { className: "count", id: "count-decisions", hidden: true })))));
+  $("menu").replaceChildren(
+    ...PAGES.map(([id, image]) =>
+      el(
+        "li",
+        {},
+        el(
+          "a",
+          { href: `#${id}` },
+          icon(image),
+          el("span", { textContent: t(key(id)) }),
+          id === "decisions" && el("span", { className: "count", id: "count-decisions", hidden: true }),
+        ),
+      ),
+    ),
+  );
 }
 
-start(texts, async () => { drawMenu(); repeatNotice(); showBusy(); await count(); await show(); });
+start(texts, async () => {
+  drawMenu();
+  repeatNotice();
+  showBusy();
+  await count();
+  await show();
+});
 drawMenu();
 animate($("small-scene"), true);
 showStatus();
 setInterval(showStatus, 30000);
 await loadCrew().catch(notify);
-document.addEventListener("themechange", async () => { // the crew's names change with the theme
+document.addEventListener("themechange", async () => {
+  // the crew's names change with the theme
   const chosen = document.activeElement;
   showBusy();
   await show();
   if (chosen?.name === "theme") chosen.focus(); // the chat page takes the focus for its text box
 });
-addEventListener("hashchange", () => { notify(); closeMenu(); show(); });
+addEventListener("hashchange", () => {
+  notify();
+  closeMenu();
+  show();
+});
 await show();
 count().catch(notify);
 
@@ -89,7 +143,12 @@ listen(async (events) => {
   const [[, , page], part] = here();
   showBusy();
   page.live?.(events);
-  const news = events.length === 0 || events.some((event) => event.type === "changed" || (event.type === "run" && event.state !== "queued") || page.follows?.(event, part));
+  const news =
+    events.length === 0 ||
+    events.some(
+      (event) =>
+        event.type === "changed" || (event.type === "run" && event.state !== "queued") || page.follows?.(event, part),
+    );
   if (!news) return;
   if (events.some((event) => event.type === "run" || event.what === "crew")) await loadCrew().catch(() => {});
   count().catch(() => {});
