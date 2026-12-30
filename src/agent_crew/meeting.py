@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import re
 
+from .approvals import propose
 from .chat import USES
-from .crew import CREW, WORKERS, find_agent
-from .desk import Desk, active
+from .crew import CREW, WORKERS, active, find_agent
+from .desk import Desk
 from .llm import parse_objects, parse_strings
 
 STAGES = ("agenda", "discussion", "assignment", "work", "closing")
@@ -123,5 +124,5 @@ class Meeting:
             {"kind": "decision", "agent": "compass", "title": question[:300], "language": desk.language}
             for question in questions
         ]
-        approvals = desk.propose(proposals)
-        self._set(summary=summary, approvals=[item["id"] for item in approvals], state="done")
+        approvals = propose(desk.store, desk.run.id, proposals)
+        self._set(summary=summary, approvals=approvals, state="done")

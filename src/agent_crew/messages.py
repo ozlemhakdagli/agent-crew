@@ -75,9 +75,15 @@ class Message(str):
     en: str
 
     def __new__(cls, key: str, **values):
-        turkish, english = TEXTS[key]
-        message = super().__new__(cls, turkish.format(**values))
-        message.en = english.format(**values)
+        """A value can itself be a pair of texts, such as the name of an agent."""
+        turkish, english = (
+            text.format(
+                **{name: value[language] if isinstance(value, dict) else value for name, value in values.items()}
+            )
+            for language, text in zip(("tr", "en"), TEXTS[key], strict=True)
+        )
+        message = super().__new__(cls, turkish)
+        message.en = english
         return message
 
     def both(self) -> dict[str, str]:

@@ -6,6 +6,7 @@ import re
 from dataclasses import asdict, dataclass
 
 from .nicknames import NICKNAMES
+from .store import Store
 
 TEAMS = {
     "bridge": {"tr": "Yönetim", "en": "Lead"},
@@ -138,3 +139,12 @@ def find_agent(text: object) -> str:
 
 def as_dict(agent: Agent) -> dict:
     return {key: value for key, value in asdict(agent).items() if key != "brief"} | {"names": agent.names}
+
+
+def settings_of(store: Store, agent: str) -> dict:
+    saved = store.find("agent", agent) or {}
+    return {"active": saved.get("active", True), "note": saved.get("note", "")}
+
+
+def active(store: Store, agents: tuple[str, ...]) -> list[str]:
+    return [agent for agent in agents if CREW[agent].fixed or settings_of(store, agent)["active"]]

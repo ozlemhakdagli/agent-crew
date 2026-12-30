@@ -1,0 +1,122 @@
+"""The work that runs in the background: a chat message, a meeting, a task and the focus of the day."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from .approvals import propose
+from .chat import answer
+from .crew import SPEAKERS, WORKERS, active
+from .desk import Desk
+from .focus import choose_focus
+from .meeting import Meeting
+from .messages import AppError, Message
+from .overview import tasks_by_date
+from .runs import Run
+from .services import Services
+from .store import Store, now
+
+
+def recover(store: Store) -> None:
+    """Meetings and tasks that a restart cut short must not look busy for ever."""
+    for kind, state in (("meeting", "failed"), ("task", "open")):
+        for item in store.all(kind):
+            if item["state"] == "running":
+                store.update(kind, item["id"], state=state)
+
+
+def start_chat(services: Services, text: str, chat_id: str | None, language: str) -> dict:
+    store = services.store
+    if chat_id:
+        services.runner.require_idle(chat_id)
+        chat = store.get("chat", chat_id)
+    else:
+        chat = store.add("chat", title=text[:80], updated=now(), messages=[])
+
+    def add(role: str, **message) -> None:
+        store.append("chat", chat["id"], "messages", {"role": role, "at": now(), **message})
+        store.update("chat", chat["id"], updated=now())
+
+    def work(run: Run) -> None:
+        reply = answer(Desk(services.tools(), run, language, text), chat["messages"])
+        add("crew", run=run.id, **reply)
+
+    def failed(error: Message, state: str) -> None:
+        add("crew", text="", error=error.both())
+
+    add("user", text=text)
+    run = services.runner.start("chat", chat["id"], text, work, failed)
+    return {"chat": chat["id"], "run": run["id"]}
+
+
+def start_meeting(services: Services, topic: str, invited: list[str], language: str) -> dict:
+    store = services.store
+    members = [agent for agent in active(store, SPEAKERS) if agent in invited]  # in this order the critic speaks last
+    if len(members) < 2:
+        raise AppError("no_members")
+    title = topic or ("Genel toplantı" if language == "tr" else "General meeting")
+    meeting = store.add(
+        "meeting",
+        title=title,
+        topic=topic,
+        members=members,
+        language=language,
+        state="running",
+        stage="agenda",
+        agenda=[],
+        lines=[],
+        jobs=[],
+        sources=[],
+        summary="",
+        approvals=[],
+        error=None,
+    )
+
+    def work(run: Run) -> None:
+        Meeting(Desk(services.tools(), run, language, topic), meeting).hold()
+
+    def failed(error: Message, state: str) -> None:
+        store.update("meeting", meeting["id"], state=state, error=error.both())
+
+    run = services.runner.start("meeting", meeting["id"], title, work, failed)
+    store.update("meeting", meeting["id"], run=run["id"])
+    return {"meeting": meeting["id"], "run": run["id"]}
+
+
+def start_task(services: Services, task_id: str, language: str) -> dict:
+    store = services.store
+    task = store.get("task", task_id)
+    if task["owner"] not in WORKERS:
+        raise AppError("own_task")
+    services.runner.require_idle(task_id)
+    store.update("task", task_id, state="running")
+
+    def work(run: Run) -> None:
+        desk = Desk(services.tools(), run, language, task["title"])
+        outcome = desk.work(task["owner"], task["title"])
+        result = {
+            "text": outcome.text,
+            "sources": desk.source_list(),
+            "warnings": desk.audit(outcome.text, outcome.cites),
+            "approvals": propose(store, run.id, outcome.proposals),
+            "at": now(),
+        }
+        store.update("task", task_id, state="done", result=result)
+
+    def failed(error: Message, state: str) -> None:
+        store.update("task", task_id, state="open", result={"text": "", "error": error.both(), "at": now()})
+
+    return {"run": services.runner.start("task", task_id, task["title"], work, failed)["id"]}
+
+
+def start_focus(services: Services, language: str) -> dict:
+    tasks = [task for task in tasks_by_date(services.store) if task["state"] == "open"][:20]
+    if not tasks:
+        raise AppError("no_tasks")
+    services.runner.require_idle("focus")
+
+    def work(run: Run) -> None:
+        items = choose_focus(Desk(services.tools(), run, language, ""), tasks)
+        services.store.put("focus", str(date.today()), items=items)
+
+    return {"run": services.runner.start("focus", "focus", "focus", work)["id"]}

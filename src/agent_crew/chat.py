@@ -7,8 +7,9 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .crew import CREW, WORKERS, find_agent
-from .desk import Desk, Outcome, active
+from .approvals import propose
+from .crew import CREW, WORKERS, active, find_agent
+from .desk import Desk, Outcome
 from .llm import ServiceUnavailable, UnusableAnswer, parse_objects
 from .messages import Message
 
@@ -149,12 +150,12 @@ def answer(desk: Desk, history: list[dict]) -> dict:
     warnings = desk.audit(state["answer"], any(o.cites for o in state["outcomes"])) if state["done"] else []
     if state.get("unchecked"):
         warnings.append(Message("not_reviewed").both())
-    proposals = desk.propose([proposal for outcome in state["outcomes"] for proposal in outcome.proposals])
+    proposals = [proposal for outcome in state["outcomes"] for proposal in outcome.proposals]
     return {
         "text": state["answer"],
         "agents": [item["agent"] for item in state["done"]] or ["compass"],
         "work": state["done"],
         "sources": desk.source_list(),
         "warnings": warnings,
-        "approvals": [item["id"] for item in proposals],
+        "approvals": propose(desk.store, desk.run.id, proposals),
     }

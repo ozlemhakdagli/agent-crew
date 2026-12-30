@@ -8,10 +8,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .checks import audit, calculate, show_number, unsupported
-from .crew import CREW, WORKERS, find_agent
+from .crew import CREW, WORKERS, active, find_agent, settings_of
 from .library import Library
 from .llm import ChatModel, ServiceUnavailable, UnusableAnswer, parse_objects
-from .messages import AppError, Message
 from .runs import Run
 from .sources import SearchFunction, Source
 from .store import Store
@@ -37,15 +36,6 @@ class Tools:
     papers: SearchFunction
     library: Library
     store: Store
-
-
-def settings_of(store: Store, agent: str) -> dict:
-    saved = store.find("agent", agent) or {}
-    return {"active": saved.get("active", True), "note": saved.get("note", "")}
-
-
-def active(store: Store, agents: tuple[str, ...]) -> list[str]:
-    return [agent for agent in agents if CREW[agent].fixed or settings_of(store, agent)["active"]]
 
 
 class Desk:
@@ -240,38 +230,8 @@ class Desk:
         self.support(text)
         return f"<data>{text}</data>"
 
-    def propose(self, proposals: list[dict]) -> list[dict]:
-        """Nothing is saved or added on its own: each proposal waits for the user."""
-        waiting = {(i["kind"], i["title"]): i for i in self.store.all("approval") if i["state"] == "waiting"}
-        kept = []
-        for proposal in proposals:
-            same = waiting.get((proposal["kind"], proposal["title"]))
-            if same and same.get("text") == proposal.get("text"):
-                kept.append(same)
-            else:
-                kept.append(self.store.add("approval", state="waiting", run=self.run.id, **proposal))
-        return kept
-
     def source_list(self) -> list[dict]:
         return [
             {"number": number, "url": source.url, "title": source.title, "year": source.year, "text": source.text}
             for number, source in enumerate(self.sources, 1)
         ]
-
-
-def decide(tools: Tools, approval_id: str, accept: bool, changes: dict | None = None) -> dict:
-    """The user's yes or no. Only a yes creates the task, saves the document or records the decision."""
-
-    item = tools.store.get("approval", approval_id)
-    if item["state"] != "waiting":
-        raise AppError("already_decided")
-    item |= {key: value for key, value in (changes or {}).items() if value is not None and key in item}
-    if accept and item["kind"] == "task":
-        tools.store.add("task", title=item["title"], due=item["due"], owner=item["owner"], state="open", result=None)
-    if accept and item["kind"] == "document":
-        name = re.sub(r'[\\/:*?"<>|]+', " ", item["title"]).strip()[:120] or "document"
-        tools.library.add(f"{name}.md", item["text"].encode())
-    if item["kind"] == "decision":
-        answer = Message("approved_note" if accept else "rejected_note", title=item["title"])
-        tools.store.add("memory", text=str(answer) if item.get("language", "tr") == "tr" else answer.en)
-    return tools.store.update("approval", approval_id, **{**item, "state": "approved" if accept else "rejected"})

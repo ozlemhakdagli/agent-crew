@@ -375,3 +375,9 @@ def test_the_captain_knows_which_documents_there_are(page):
     page.client.post("/api/library?name=festival-notes.txt", content=b"The garden holds 120 people.")
     page.chat("How many people does the garden hold?")
     assert "festival-notes.txt" in next(system for system, _ in page.model.seen if "Decide who" in system)
+
+
+def test_a_warning_names_the_agent_in_both_languages(page):
+    error = page.call("PUT", "/crew/compass", 422, active=False)["error"]
+    assert error["tr"].startswith("Koordinatör")
+    assert error["en"].startswith("Coordinator")

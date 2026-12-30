@@ -93,4 +93,4 @@ def page(tmp_path):
     page = Page(tmp_path)
     yield page
     page.model.gate.set()
-    page.app.state.runner.close()
+    page.app.state.services.runner.close()

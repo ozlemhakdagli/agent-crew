@@ -55,6 +55,10 @@ class Run:
         self._stop = threading.Event()
         self._began = time.perf_counter()
 
+    def begin(self) -> None:
+        self._began = time.perf_counter()
+        self.save(state="running")
+
     def stop(self) -> None:
         self._stop.set()
 
@@ -112,8 +116,7 @@ class Runner:
         return {"id": run.id, "state": "queued"}
 
     def _work(self, run: Run, work: Callable[[Run], None], failed) -> None:
-        run._began = time.perf_counter()
-        run.save(state="running")
+        run.begin()
         self._tell(run)
         error, state = None, "done"
         try:
@@ -142,6 +145,10 @@ class Runner:
 
     def busy(self, subject: str) -> bool:
         return any(run.record["subject"] == subject for run in list(self._active.values()))
+
+    def require_idle(self, subject: str) -> None:
+        if self.busy(subject):
+            raise AppError("busy")
 
     @contextmanager
     def quiet(self) -> Iterator[None]:
