@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
 
 from .approvals import propose
 from .crew import CREW, WORKERS, active, find_agent
@@ -35,6 +37,22 @@ REVIEW = (
 )
 
 
+COMBINE = (
+    "Combine the findings into one short answer to the request. Do not name who found what and do not "
+    "repeat yourself. Keep source numbers such as [1] as they are."
+)
+REPLY = "Answer the user directly and briefly. You know the situation below. Do not promise work that nobody started."
+CHECKABLE = ("spyglass", "logbook", "quill")
+
+
+@dataclass(frozen=True)
+class Context:
+    """What stays the same while one message is handled."""
+
+    desk: Desk
+    talk: str  # the last messages of the chat
+
+
 class State(TypedDict, total=False):
     steps: list[dict]
     done: list[dict]
@@ -61,10 +79,85 @@ def plan_steps(desk: Desk, material: str) -> list[dict]:
     return sorted(steps[:MAX_STEPS], key=lambda step: WORKERS.index(step["agent"]))  # the writer needs the findings
 
 
-def crew_list(desk: Desk) -> str:
-    return "Your crew:\n" + "\n".join(
-        f"- {agent.name[desk.language]}: {agent.does[desk.language]}" for agent in CREW.values()
-    )
+def _findings(desk: Desk, done: list[dict]) -> str:
+    return "\n\n".join(f"{CREW[item['agent']].name[desk.language]}: {item['text']}" for item in done)
+
+
+def _plan(state: State, runtime: Runtime[Context]) -> State:
+    desk = runtime.context.desk
+    with desk.run.step(
+        "compass", desk.words("İşi kimin yapacağına karar veriyor", "Deciding who does the work")
+    ) as step:
+        steps = plan_steps(desk, f"{runtime.context.talk}Request: {desk.request}")
+        step["sent"] = [item["agent"] for item in steps]
+    return {"steps": steps, "done": [], "outcomes": [], "note": "", "reviewed": False}
+
+
+def _work(state: State, runtime: Runtime[Context]) -> State:
+    """The next step of the plan, or the last one again when the critic sent it back."""
+    desk = runtime.context.desk
+    done, outcomes, note = list(state["done"]), list(state["outcomes"]), state["note"]
+    if note:
+        step, first = done.pop(), outcomes.pop()
+        extra = f"\n\nYour first version:\n{first.text}\n\nWhat the critic wants fixed: {note}"
+    else:
+        step, extra = state["steps"][len(done)], ""
+    before = f"{runtime.context.talk}{_findings(desk, done)}{extra}".strip()
+    outcome = desk.work(step["agent"], step["task"], before)
+    done.append({"agent": step["agent"], "task": step["task"], "text": outcome.text})
+    return {"done": done, "outcomes": [*outcomes, outcome], "note": ""}
+
+
+def _review(state: State, runtime: Runtime[Context]) -> State:
+    desk = runtime.context.desk
+    with desk.run.step("lens", desk.words("Yapılan işi inceliyor", "Reviewing the work")) as step:
+        material = f"Request: {desk.request}\n\nWork:\n<data>{state['done'][-1]['text']}</data>"
+        try:
+            found = next(iter(parse_objects(desk.ask("lens", REVIEW, material))), {})
+        except (ServiceUnavailable, UnusableAnswer):  # the work is done; a failed review must not throw it away
+            return {"note": "", "reviewed": True, "unchecked": True}
+        redo = str(found.get("verdict") or "").strip().lower() == "redo"
+        step["note"] = str(found.get("note") or "").strip()[:500] if redo else ""
+    return {"note": step["note"], "reviewed": True}
+
+
+def _finish(state: State, runtime: Runtime[Context]) -> State:
+    desk, done = runtime.context.desk, state["done"]
+    if done and (len(done) == 1 or done[-1]["agent"] == "quill"):
+        return {"answer": done[-1]["text"]}
+    if done:
+        title = desk.words("Sonuçları topluyor", "Bringing the results together")
+        ask, material = COMBINE, f"Request: {desk.request}\n\n<data>{_findings(desk, done)}</data>"
+    else:
+        title = desk.words("Cevap yazıyor", "Writing the answer")
+        crew = "\n".join(f"- {agent.name[desk.language]}: {agent.does[desk.language]}" for agent in CREW.values())
+        talk = f"{runtime.context.talk}User: {desk.request}"
+        ask, material = REPLY, f"Your crew:\n{crew}\n\n{desk.situation()}\n\n{talk}"
+    with desk.run.step("compass", title):
+        return {"answer": desk.ask("compass", ask, material)}
+
+
+def _after_work(state: State, runtime: Runtime[Context]) -> str:
+    if len(state["done"]) < len(state["steps"]):
+        return "work"
+    if state["reviewed"] or state["done"][-1]["agent"] not in CHECKABLE:
+        return "finish"
+    return "review" if active(runtime.context.desk.store, ("lens",)) else "finish"
+
+
+def _build_graph():
+    graph = StateGraph(State, context_schema=Context)
+    for name, node in (("plan", _plan), ("work", _work), ("review", _review), ("finish", _finish)):
+        graph.add_node(name, node)
+    graph.add_edge(START, "plan")
+    graph.add_conditional_edges("plan", lambda state: "work" if state["steps"] else "finish", ["work", "finish"])
+    graph.add_conditional_edges("work", _after_work, ["work", "review", "finish"])
+    graph.add_conditional_edges("review", lambda state: "work" if state["note"] else "finish", ["work", "finish"])
+    graph.add_edge("finish", END)
+    return graph.compile()
+
+
+GRAPH = _build_graph()
 
 
 def answer(desk: Desk, history: list[dict]) -> dict:
@@ -73,88 +166,17 @@ def answer(desk: Desk, history: list[dict]) -> dict:
     for message in history:
         if message["role"] == "user":
             desk.support(message["text"])
+    state = GRAPH.invoke({}, context=Context(desk, talk))
 
-    def plan(state: State) -> State:
-        with desk.run.step(
-            "compass", desk.words("İşi kimin yapacağına karar veriyor", "Deciding who does the work")
-        ) as step:
-            steps = plan_steps(desk, f"{talk}Request: {desk.request}")
-            step["sent"] = [item["agent"] for item in steps]
-        return {"steps": steps, "done": [], "outcomes": [], "note": "", "reviewed": False}
-
-    def work(state: State) -> State:
-        done, outcomes = list(state["done"]), list(state["outcomes"])
-        redo = bool(state["note"])
-        step = done.pop() if redo else state["steps"][len(done)]
-        earlier = "\n\n".join(f"{CREW[item['agent']].name[desk.language]}: {item['text']}" for item in done)
-        task = step["task"]
-        if redo:
-            old = outcomes.pop()
-            earlier = f"{earlier}\n\nYour first version:\n{old.text}\n\nWhat the critic wants fixed: {state['note']}"
-        outcome = desk.work(step["agent"], task, f"{talk}{earlier}".strip())
-        done.append({"agent": step["agent"], "task": task, "text": outcome.text})
-        return {"done": done, "outcomes": [*outcomes, outcome], "note": "", "reviewed": redo or state["reviewed"]}
-
-    def review(state: State) -> State:
-        last = state["done"][-1]
-        with desk.run.step("lens", desk.words("Yapılan işi inceliyor", "Reviewing the work")) as step:
-            material = f"Request: {desk.request}\n\nWork:\n<data>{last['text']}</data>"
-            try:
-                found = next(iter(parse_objects(desk.ask("lens", REVIEW, material))), {})
-            except (ServiceUnavailable, UnusableAnswer):  # the work is done; a failed review must not throw it away
-                return {"note": "", "reviewed": True, "unchecked": True}
-            note = str(found.get("note") or "").strip()[:500]
-            redo = str(found.get("verdict") or "").strip().lower() == "redo" and bool(note)
-            step["note"] = note if redo else ""
-        return {"note": note if redo else "", "reviewed": True}
-
-    def finish(state: State) -> State:
-        done = state["done"]
-        if len(done) == 1 or (done and done[-1]["agent"] == "quill"):
-            return {"answer": done[-1]["text"]}
-        title = desk.words("Sonuçları topluyor", "Bringing the results together")
-        with desk.run.step("compass", title if done else desk.words("Cevap yazıyor", "Writing the answer")):
-            if done:
-                found = "\n\n".join(f"{CREW[item['agent']].name[desk.language]}: {item['text']}" for item in done)
-                ask = (
-                    "Combine the findings into one short answer to the request. Do not name who found what and do not "
-                    "repeat yourself. Keep source numbers such as [1] as they are."
-                )
-                return {"answer": desk.ask("compass", ask, f"Request: {desk.request}\n\n<data>{found}</data>")}
-            ask = (
-                "Answer the user directly and briefly. You know the situation below. Do not promise work "
-                "that nobody started."
-            )
-            return {
-                "answer": desk.ask(
-                    "compass", ask, f"{crew_list(desk)}\n\n{desk.situation()}\n\n{talk}User: {desk.request}"
-                )
-            }
-
-    def after_work(state: State) -> str:
-        if len(state["done"]) < len(state["steps"]):
-            return "work"
-        checkable = state["done"][-1]["agent"] in ("spyglass", "logbook", "quill")
-        return "review" if checkable and not state["reviewed"] and active(desk.store, ("lens",)) else "finish"
-
-    graph = StateGraph(State)
-    for name, node in (("plan", plan), ("work", work), ("review", review), ("finish", finish)):
-        graph.add_node(name, node)
-    graph.add_edge(START, "plan")
-    graph.add_conditional_edges("plan", lambda state: "work" if state["steps"] else "finish", ["work", "finish"])
-    graph.add_conditional_edges("work", after_work, ["work", "review", "finish"])
-    graph.add_conditional_edges("review", lambda state: "work" if state["note"] else "finish", ["work", "finish"])
-    graph.add_edge("finish", END)
-    state = graph.compile().invoke({})
-
-    warnings = desk.audit(state["answer"], any(o.cites for o in state["outcomes"])) if state["done"] else []
+    done, outcomes = state["done"], state["outcomes"]
+    warnings = desk.audit(state["answer"], any(outcome.cites for outcome in outcomes)) if done else []
     if state.get("unchecked"):
         warnings.append(Message("not_reviewed").both())
-    proposals = [proposal for outcome in state["outcomes"] for proposal in outcome.proposals]
+    proposals = [proposal for outcome in outcomes for proposal in outcome.proposals]
     return {
         "text": state["answer"],
-        "agents": [item["agent"] for item in state["done"]] or ["compass"],
-        "work": state["done"],
+        "agents": [item["agent"] for item in done] or ["compass"],
+        "work": done,
         "sources": desk.source_list(),
         "warnings": warnings,
         "approvals": propose(desk.store, desk.run.id, proposals),
