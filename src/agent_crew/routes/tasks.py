@@ -39,8 +39,8 @@ def add_task(app: App, body: NewTask):
 
 @router.put("/{task_id}")
 def change_task(app: App, task_id: str, body: TaskChange):
-    app.runner.require_idle(task_id)
-    task = app.store.update("task", task_id, **body.model_dump(exclude_none=True))
+    with app.runner.claim(task_id):
+        task = app.store.update("task", task_id, **body.model_dump(exclude_none=True))
     app.changed("tasks")
     return task
 

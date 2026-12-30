@@ -33,7 +33,7 @@ class Services:
 
     def remove(self, kind: str, item_id: str, what: str) -> None:
         """Delete an item together with its runs, because their titles and steps repeat what the user wrote."""
-        self.runner.require_idle(item_id)
-        self.store.delete(kind, item_id)
-        self.store.clear("run", "subject", item_id)
+        with self.runner.claim(item_id):
+            self.store.delete(kind, item_id)
+            self.store.clear("run", "subject", item_id)
         self.changed(what)

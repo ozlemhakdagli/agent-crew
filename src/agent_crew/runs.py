@@ -100,6 +100,7 @@ class Runner:
         self._hub = hub
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="crew")  # a local model has one pair of hands
         self._active: dict[str, Run] = {}
+        self._claims = threading.Lock()
         self._gate = threading.Lock()  # no job starts while data is being deleted
         for run in store.all("run"):
             if run["state"] in ("queued", "running"):
@@ -146,9 +147,13 @@ class Runner:
     def busy(self, subject: str) -> bool:
         return any(run.record["subject"] == subject for run in list(self._active.values()))
 
-    def require_idle(self, subject: str) -> None:
-        if self.busy(subject):
-            raise AppError("busy")
+    @contextmanager
+    def claim(self, subject: str) -> Iterator[None]:
+        """Refused while a job of this subject is waiting or running. Two requests cannot both get through."""
+        with self._claims:
+            if self.busy(subject):
+                raise AppError("busy")
+            yield
 
     @contextmanager
     def quiet(self) -> Iterator[None]:

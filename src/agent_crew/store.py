@@ -6,6 +6,8 @@ import json
 import sqlite3
 import threading
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -26,6 +28,12 @@ class Store:
             self._db.execute(
                 "create table if not exists items (kind text, id text, created text, body text, primary key (kind, id))"
             )
+
+    @contextmanager
+    def exclusive(self) -> Iterator[None]:
+        """Nobody else reads or writes until the block ends."""
+        with self._lock:
+            yield
 
     def close(self) -> None:
         with self._lock:

@@ -27,25 +27,23 @@ def recover(store: Store) -> None:
 
 def start_chat(services: Services, text: str, chat_id: str | None, language: str) -> dict:
     store = services.store
-    if chat_id:
-        services.runner.require_idle(chat_id)
-        chat = store.get("chat", chat_id)
-    else:
-        chat = store.add("chat", title=text[:80], updated=now(), messages=[])
+    chat = store.get("chat", chat_id) if chat_id else store.add("chat", title=text[:80], updated=now(), messages=[])
 
     def add(role: str, **message) -> None:
         store.append("chat", chat["id"], "messages", {"role": role, "at": now(), **message})
         store.update("chat", chat["id"], updated=now())
 
     def work(run: Run) -> None:
-        reply = answer(Desk(services.tools(), run, language, text), chat["messages"])
+        reply = answer(Desk(services.tools(), run, language, text), history)
         add("crew", run=run.id, **reply)
 
     def failed(error: Message, state: str) -> None:
         add("crew", text="", error=error.both())
 
-    add("user", text=text)
-    run = services.runner.start("chat", chat["id"], text, work, failed)
+    with services.runner.claim(chat["id"]):
+        history = store.get("chat", chat["id"])["messages"]
+        add("user", text=text)
+        run = services.runner.start("chat", chat["id"], text, work, failed)
     return {"chat": chat["id"], "run": run["id"]}
 
 
@@ -88,8 +86,6 @@ def start_task(services: Services, task_id: str, language: str) -> dict:
     task = store.get("task", task_id)
     if task["owner"] not in WORKERS:
         raise AppError("own_task")
-    services.runner.require_idle(task_id)
-    store.update("task", task_id, state="running")
 
     def work(run: Run) -> None:
         desk = Desk(services.tools(), run, language, task["title"])
@@ -106,17 +102,21 @@ def start_task(services: Services, task_id: str, language: str) -> dict:
     def failed(error: Message, state: str) -> None:
         store.update("task", task_id, state="open", result={"text": "", "error": error.both(), "at": now()})
 
-    return {"run": services.runner.start("task", task_id, task["title"], work, failed)["id"]}
+    with services.runner.claim(task_id):
+        store.update("task", task_id, state="running")
+        run = services.runner.start("task", task_id, task["title"], work, failed)
+    return {"run": run["id"]}
 
 
 def start_focus(services: Services, language: str) -> dict:
     tasks = [task for task in tasks_by_date(services.store) if task["state"] == "open"][:20]
     if not tasks:
         raise AppError("no_tasks")
-    services.runner.require_idle("focus")
 
     def work(run: Run) -> None:
         items = choose_focus(Desk(services.tools(), run, language, ""), tasks)
         services.store.put("focus", str(date.today()), items=items)
 
-    return {"run": services.runner.start("focus", "focus", "focus", work)["id"]}
+    with services.runner.claim("focus"):
+        run = services.runner.start("focus", "focus", "focus", work)
+    return {"run": run["id"]}

@@ -27,16 +27,17 @@ def propose(store: Store, run_id: str, proposals: list[dict]) -> list[str]:
 
 def decide(store: Store, library: Library, approval_id: str, accept: bool, changes: dict) -> dict:
     """Only a yes creates the task or saves the document. A decision is remembered either way."""
-    item = store.get("approval", approval_id)
-    if item["state"] != "waiting":
-        raise AppError("already_decided")
-    item |= {key: value for key, value in changes.items() if value is not None and key in item}
-    if accept and item["kind"] == "task":
-        store.add("task", title=item["title"], due=item["due"], owner=item["owner"], state="open", result=None)
-    if accept and item["kind"] == "document":
-        name = re.sub(r'[\\/:*?"<>|]+', " ", item["title"]).strip()[:120] or "document"
-        library.add(f"{name}.md", item["text"].encode())
-    if item["kind"] == "decision":
-        answer = Message("approved_note" if accept else "rejected_note", title=item["title"])
-        store.add("memory", text=answer.both()[item.get("language", "tr")])
-    return store.update("approval", approval_id, **{**item, "state": "approved" if accept else "rejected"})
+    with store.exclusive():
+        item = store.get("approval", approval_id)
+        if item["state"] != "waiting":
+            raise AppError("already_decided")
+        item |= {key: value for key, value in changes.items() if value is not None and key in item}
+        if accept and item["kind"] == "task":
+            store.add("task", title=item["title"], due=item["due"], owner=item["owner"], state="open", result=None)
+        if accept and item["kind"] == "document":
+            name = re.sub(r'[\\/:*?"<>|]+', " ", item["title"]).strip()[:120] or "document"
+            library.add(f"{name}.md", item["text"].encode())
+        if item["kind"] == "decision":
+            answer = Message("approved_note" if accept else "rejected_note", title=item["title"])
+            store.add("memory", text=answer.both()[item.get("language", "tr")])
+        return store.update("approval", approval_id, **{**item, "state": "approved" if accept else "rejected"})
