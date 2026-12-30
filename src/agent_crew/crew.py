@@ -119,7 +119,7 @@ CREW = {
 }
 
 WORKERS = ("spyglass", "logbook", "divider", "almanac", "quill")  # in working order: find, count, plan, write
-SPEAKERS = (*WORKERS, "lens")  # can sit in a meeting; the captain always chairs
+SPEAKERS = (*WORKERS, "lens")  # can sit in a meeting; the coordinator always chairs
 
 
 def _plain(text: str) -> str:

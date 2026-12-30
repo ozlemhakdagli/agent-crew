@@ -1,6 +1,6 @@
-"""python -m agent_crew.evaluate [rounds]: does the captain give the work to the right agent?
+"""python -m agent_crew.evaluate [rounds]: does the coordinator give the work to the right agent?
 
-`agent` in the file is who should do it; null means the captain should answer alone.
+`agent` in the file is who should do it; null means the coordinator should answer alone.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from .runs import Hub, Run
 from .settings import load_settings
 from .store import Store
 
-# With a document in the library the captain has to tell questions about documents and about tasks apart.
+# With a document in the library the coordinator has to tell questions about documents and about tasks apart.
 DOCUMENT = b"The garden holds at most 120 people. The budget is 48,000."
 
 
@@ -60,9 +60,8 @@ def main() -> None:
             sys.exit(error.message.en)
     for row in rows:
         mark = "ok " if row["exact"] else "~  " if row["included"] else "NO "
-        print(
-            f"{mark} {row['agent'] or 'captain':9} -> {', '.join(row['chosen']) or 'captain':28} {row['request'][:70]}"
-        )
+        chosen = ", ".join(row["chosen"]) or "coordinator"
+        print(f"{mark} {row['agent'] or 'coordinator':11} -> {chosen:28} {row['request'][:70]}")
     count = len(rows)
     print(f"\nExactly right: {sum(row['exact'] for row in rows)}/{count}")
     print(f"Right agent included: {sum(row['included'] for row in rows)}/{count}")

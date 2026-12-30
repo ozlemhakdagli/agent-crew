@@ -18,38 +18,51 @@ from .store import Store, now
 
 
 def recover(store: Store) -> None:
-    """Meetings and tasks that a restart cut short must not look busy for ever."""
-    for kind, state in (("meeting", "failed"), ("task", "open")):
-        for item in store.all(kind):
-            if item["state"] == "running":
-                store.update(kind, item["id"], state=state)
+    """Work that a restart cut short must not look busy for ever, and the user has to hear what happened."""
+    error = Message("interrupted")
+    for meeting in store.all("meeting"):
+        if meeting["state"] == "running":
+            store.update("meeting", meeting["id"], state="failed", error=error.both())
+    for task in store.all("task"):
+        if task["state"] == "running":
+            store.update("task", task["id"], state="open", result=_with_error(task, error))
+    for run in store.all("run"):
+        unfinished = run["kind"] == "chat" and run["state"] in ("queued", "running")
+        if unfinished and store.find("chat", run["subject"]):
+            _say(store, run["subject"], "crew", text="", error=error.both())
+
+
+def _with_error(task: dict, error: Message) -> dict:
+    """What an earlier try produced stays."""
+    return {**(task["result"] or {"text": ""}), "error": error.both(), "at": now()}
+
+
+def _say(store: Store, chat_id: str, role: str, **message) -> None:
+    store.append("chat", chat_id, "messages", {"role": role, "at": now(), **message})
+    store.update("chat", chat_id, updated=now())
 
 
 def start_chat(services: Services, text: str, chat_id: str | None, language: str) -> dict:
     store = services.store
     chat = store.get("chat", chat_id) if chat_id else store.add("chat", title=text[:80], updated=now(), messages=[])
 
-    def add(role: str, **message) -> None:
-        store.append("chat", chat["id"], "messages", {"role": role, "at": now(), **message})
-        store.update("chat", chat["id"], updated=now())
-
     def work(run: Run) -> None:
         reply = answer(Desk(services.tools(), run, language, text), history)
-        add("crew", run=run.id, **reply)
+        _say(store, chat["id"], "crew", run=run.id, **reply)
 
     def failed(error: Message, state: str) -> None:
-        add("crew", text="", error=error.both())
+        _say(store, chat["id"], "crew", text="", error=error.both())
 
     with services.runner.claim(chat["id"]):
         history = store.get("chat", chat["id"])["messages"]
-        add("user", text=text)
+        _say(store, chat["id"], "user", text=text)
         run = services.runner.start("chat", chat["id"], text, work, failed)
     return {"chat": chat["id"], "run": run["id"]}
 
 
 def start_meeting(services: Services, topic: str, invited: list[str], language: str) -> dict:
     store = services.store
-    members = [agent for agent in active(store, SPEAKERS) if agent in invited]  # in this order the critic speaks last
+    members = [agent for agent in active(store, SPEAKERS) if agent in invited]  # in this order the reviewer speaks last
     if len(members) < 2:
         raise AppError("no_members")
     title = topic or ("Genel toplantı" if language == "tr" else "General meeting")
@@ -66,6 +79,7 @@ def start_meeting(services: Services, topic: str, invited: list[str], language: 
         jobs=[],
         sources=[],
         summary="",
+        warnings=[],
         approvals=[],
         error=None,
     )
@@ -100,11 +114,12 @@ def start_task(services: Services, task_id: str, language: str) -> dict:
         store.update("task", task_id, state="done", result=result)
 
     def failed(error: Message, state: str) -> None:
-        store.update("task", task_id, state="open", result={"text": "", "error": error.both(), "at": now()})
+        store.update("task", task_id, state="open", result=_with_error(task, error))
 
     with services.runner.claim(task_id):
         store.update("task", task_id, state="running")
         run = services.runner.start("task", task_id, task["title"], work, failed)
+        store.update("task", task_id, run=run["id"])
     return {"run": run["id"]}
 
 

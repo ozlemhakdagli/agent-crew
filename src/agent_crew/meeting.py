@@ -142,8 +142,10 @@ class Meeting:
             {"kind": "decision", "agent": "compass", "title": question[:300], "language": desk.language}
             for question in questions
         ]
+        summary = "\n".join(points) if len(points) > 1 else summary
         self._set(
-            summary="\n".join(points) if len(points) > 1 else summary,
+            summary=summary,
+            warnings=desk.audit(summary, cites=False),
             approvals=propose(desk.store, desk.run.id, [*proposals, *decisions]),
             state="done",
         )

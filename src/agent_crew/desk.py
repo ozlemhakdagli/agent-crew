@@ -113,7 +113,7 @@ class Desk:
         if not found:
             return Outcome(self.words(f"“{query}” için makale bulunamadı.", f"No papers were found for “{query}”."))
         answer = self.ask(
-            "spyglass", f"Do the task from the sources. {CITE}", self._material(task, "", self._numbered(found))
+            "spyglass", f"Do the task from the sources. {CITE}", self._material(task, before, self._numbered(found))
         )
         return Outcome(answer, cites=True)
 
@@ -129,7 +129,7 @@ class Desk:
             )
         self.support(notes)
         cite = CITE if found else "Answer only from the notes. Say it if they do not answer."
-        material = self._material(task, "", self._numbered(found))
+        material = self._material(task, before, self._numbered(found))
         material += f"\n\nNotes in the memory:\n<data>{notes}</data>"
         return Outcome(self.ask("logbook", f"Do the task. {cite}", material), cites=bool(found))
 
@@ -205,7 +205,7 @@ class Desk:
         return Outcome("\n".join(lines))
 
     def document_names(self) -> str:
-        """The newest documents by name, so that the captain knows what can be looked up."""
+        """The newest documents by name, so that the coordinator knows what can be looked up."""
         return ", ".join(re.sub(r"\s+", " ", item["name"])[:60] for item in self._tools.library.items()[:10])
 
     def known(self, query: str) -> str:
@@ -213,7 +213,7 @@ class Desk:
         return self._numbered(self._tools.library.search(query, 3))
 
     def situation(self) -> str:
-        """What the captain knows before deciding: the date, open tasks, waiting decisions, memory, the last meeting."""
+        """What the coordinator knows: the date, open tasks, waiting decisions, memory and the last meeting."""
         tasks = [
             f"- {task['title']} (owner: {self._name(task['owner'])}, due: {task['due'] or '-'})"
             for task in self.store.all("task")
@@ -225,13 +225,15 @@ class Desk:
         parts = [f"Today: {date.today():%Y-%m-%d, %A}"]
         for title, lines in (("Open tasks", tasks), ("Waiting for the user", waiting), ("Memory", notes)):
             parts.append(f"{title}:\n" + ("\n".join(lines) or "- none"))
-        parts += [f"Summary of the last meeting:\n{last['summary']}"] if last else []
-        text = "\n\n".join(parts)
-        self.support(text)
-        return f"<data>{text}</data>"
+        self.support("\n\n".join(parts))
+        if last:
+            parts.append(f"Summary of the last meeting:\n{last['summary']}")
+            if last.get("warnings") == []:  # the model wrote it, so its numbers count only after a clean audit
+                self.support(last["summary"])
+        return f"<data>{'\n\n'.join(parts)}</data>"
 
     def source_list(self) -> list[dict]:
         return [
-            {"number": number, "url": source.url, "title": source.title, "year": source.year, "text": source.text}
+            {"number": number, "url": source.url, "title": source.title, "year": source.year}
             for number, source in enumerate(self.sources, 1)
         ]

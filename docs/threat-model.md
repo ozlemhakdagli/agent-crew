@@ -16,11 +16,11 @@
 | Broken or oversized documents | Limits on bytes, pages and pieces; every failure in the reader becomes a plain message | `library.py` | `test_security.py`, `test_app.py` |
 | Endless loops between agents, or an answer that never ends | Limits on model calls for each run, one return to the author at most, and a limit on the length of an answer | `llm.py`, `chat.py` | `test_app.py`, `test_model_limits.py` |
 | Keys leak into logs or errors | Keys are hidden in `repr`; wrong input is not echoed | `settings.py`, `web.py` | `test_security.py` |
-| Deleted text stays behind in the history or the database file | Deleting an item also deletes its runs; SQLite overwrites deleted text; all data can be deleted by group | `store.py`, `services.py`, `wipe.py` | `test_wipe.py` |
+| Deleted text stays behind in the history or the database file | Deleting an item also deletes its runs; SQLite overwrites deleted text; all data can be deleted by group. Answers that quote a deleted document stay until their chat, meeting or task is deleted | `store.py`, `services.py`, `wipe.py` | `test_wipe.py` |
 | A weak or changed dependency | `pip-audit` and CodeQL in CI; actions pinned to a commit; weekly update requests | `.github/` | CI |
 
 ## What it does not do
 
 - Prompt injection is not solved. A document can still change the wording of a draft; it cannot approve it.
-- Questions to the researcher go to OpenAlex as search words. Give it no confidential question.
+- Questions to the researcher go to OpenAlex as search words. Give it no confidential question. In a meeting the coordinator writes that question after reading passages from your documents, so document details can end up in the search words.
 - The data folder is not encrypted, and there are no accounts. The app is not made for the open internet.

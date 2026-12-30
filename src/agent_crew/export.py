@@ -10,6 +10,15 @@ from docx import Document
 from .crew import CREW
 
 
+def _clean(value):
+    """Word files are XML, which has no place for control characters."""
+    if isinstance(value, str):
+        return re.sub(r"[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "", value)
+    if isinstance(value, dict):
+        return {key: _clean(item) for key, item in value.items()}
+    return [_clean(item) for item in value] if isinstance(value, list) else value
+
+
 def _markdown(document, text: str) -> None:
     """The small part of Markdown that the agents use: headings, bullets, numbers and bold."""
     for line in text.splitlines():
@@ -32,6 +41,7 @@ def _bytes(document) -> bytes:
 
 
 def document_file(name: str, text: str) -> bytes:
+    name, text = _clean(name), _clean(text)
     document = Document()
     if not text.lstrip().startswith("#"):
         document.add_heading(name, 1)
@@ -40,6 +50,7 @@ def document_file(name: str, text: str) -> bytes:
 
 
 def minutes_file(meeting: dict) -> bytes:
+    meeting = _clean(meeting)
     language = meeting["language"]
     titles = {
         "tr": ("Toplantı tutanağı", "Gündem", "Görüşme", "Yapılan işler", "Kaynaklar", "Özet", "Kullanıcı", "Denetim"),
@@ -51,6 +62,8 @@ def minutes_file(meeting: dict) -> bytes:
     if meeting["summary"]:
         document.add_heading(titles[5], 2)
         _markdown(document, meeting["summary"])
+        for warning in meeting.get("warnings", []):
+            document.add_paragraph(f"{titles[7]}: {warning[language]}")
     document.add_heading(titles[1], 2)
     for item in meeting["agenda"]:
         document.add_paragraph(item, style="List Bullet")

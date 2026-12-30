@@ -8,6 +8,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
+from langsmith import tracing_context
 
 from .approvals import propose
 from .crew import CREW, WORKERS, active, find_agent
@@ -67,7 +68,7 @@ class State(TypedDict, total=False):
 
 
 def plan_steps(desk: Desk, material: str) -> list[dict]:
-    """The captain's plan, cleaned by code: known, active agents only and each at most once."""
+    """The coordinator's plan, cleaned by code: known, active agents only and each at most once."""
     available = active(desk.store, WORKERS)
     if not re.search(r"\d", material) and "divider" in available:
         available.remove("divider")  # nothing to calculate without a number
@@ -98,7 +99,7 @@ def _plan(state: State, runtime: Runtime[Context]) -> State:
 
 
 def _work(state: State, runtime: Runtime[Context]) -> State:
-    """The next step of the plan, or the last one again when the critic sent it back."""
+    """The next step of the plan, or the last one again when the reviewer sent it back."""
     desk = runtime.context.desk
     done, outcomes, note = list(state["done"]), list(state["outcomes"]), state["note"]
     if note:
@@ -170,7 +171,8 @@ def answer(desk: Desk, history: list[dict]) -> dict:
     for message in history:
         if message["role"] == "user":
             desk.support(message["text"])
-    state = GRAPH.invoke({}, context=Context(desk, talk))
+    with tracing_context(enabled=False):  # LangGraph would otherwise report to LangSmith if the shell is set up for it
+        state = GRAPH.invoke({}, context=Context(desk, talk))
 
     done, outcomes = state["done"], state["outcomes"]
     warnings = desk.audit(state["answer"], any(outcome.cites for outcome in outcomes))

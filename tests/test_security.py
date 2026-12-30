@@ -13,7 +13,9 @@ from agent_crew.web import create_app
 
 @pytest.fixture
 def client(tmp_path):
-    return TestClient(create_app(Settings(data_dir=tmp_path), FakeModel(), lambda query: []))
+    return TestClient(
+        create_app(Settings(data_dir=tmp_path), FakeModel(), lambda query: []), base_url="http://localhost"
+    )
 
 
 @pytest.mark.parametrize("site", ["cross-site", "same-site"])
@@ -25,7 +27,7 @@ def test_other_websites_and_other_local_ports_cannot_use_the_api(client, site):
 def test_a_foreign_origin_is_refused_even_without_fetch_headers(client):
     assert client.post("/api/tasks", json={"title": "x"}, headers={"Origin": "http://evil.test"}).status_code == 403
     assert client.post("/api/tasks", json={"title": "x"}, headers={"Origin": "null"}).status_code == 403
-    own = client.post("/api/tasks", json={"title": "RAG"}, headers={"Origin": "http://testserver"})
+    own = client.post("/api/tasks", json={"title": "RAG"}, headers={"Origin": "http://localhost"})
     assert own.status_code == 201
 
 
@@ -82,3 +84,7 @@ def test_a_document_with_too_many_pages_is_refused(client, monkeypatch):
     writer.write(buffer)
     answer = client.post("/api/library?name=long.pdf", content=buffer.getvalue())
     assert answer.status_code == 422 and "limit" in answer.json()["error"]["en"]
+
+
+def test_only_the_names_of_this_computer_are_accepted(client):
+    assert client.get("/api/status", headers={"Host": "testserver"}).status_code == 400

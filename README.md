@@ -143,9 +143,9 @@ An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tu
 
 ## Data and privacy
 
-Your chats, documents and tasks stay on your computer, in the Docker volume `agent-crew_data`. They go only to the model server you set. The researcher sends its search words to OpenAlex; nothing else is sent there.
+Your chats, documents and tasks stay on your computer, in the Docker volume `agent-crew_data`. They go only to the model server you set. The researcher sends its search words to OpenAlex; nothing else is sent there. In a meeting those words can hold details from your documents.
 
-To delete data, open Archive and then **Delete data**. The traces in the work history are deleted too; the settings of the agents stay.
+To delete data, open Archive and then **Delete data**. The traces in the work history are deleted too. Answers that quote a deleted document stay until you delete their chat, meeting or task. The settings of the agents stay.
 
 The app has no login, so it answers only on this computer and refuses requests from other websites.
 

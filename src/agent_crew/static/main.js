@@ -56,7 +56,10 @@ async function show() {
   } catch (error) {
     if (!error.tr) throw error;
     if (mine === turn) notify(error);
-    if (part) location.hash = id;
+    if (part) {
+      history.replaceState(null, "", `#${id}`); // no hashchange, which would clear the notice
+      await show();
+    }
     return;
   }
   const [title, lead] = page.heading();
@@ -74,7 +77,7 @@ function showSoon() {
       $("page").contains(field) &&
       field.matches("input[type=text], input[type=date], textarea, select") &&
       (field.value || field.matches("select")) &&
-      !here()[0][0].startsWith("chat");
+      !(here()[0][0] === "chat" && field.closest("form.ask")); // the chat keeps its own draft
     if (typing) showSoon();
     else show();
   }, 150);
@@ -130,6 +133,11 @@ document.addEventListener("themechange", async () => {
   showBusy();
   await show();
   if (chosen?.name === "theme") chosen.focus(); // the chat page takes the focus for its text box
+});
+addEventListener("unhandledrejection", (event) => {
+  if (!event.reason?.tr) return;
+  event.preventDefault();
+  notify(event.reason);
 });
 addEventListener("hashchange", () => {
   notify();

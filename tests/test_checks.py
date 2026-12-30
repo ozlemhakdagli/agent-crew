@@ -1,6 +1,6 @@
 import pytest
 
-from agent_crew.checks import audit, calculate, show_number
+from agent_crew.checks import audit, calculate, show_number, unsupported
 from agent_crew.llm import parse_list, parse_objects
 
 
@@ -41,3 +41,21 @@ def test_a_very_small_result_is_not_shown_as_zero():
     assert show_number(calculate("1/300"), "en") == "0.0033"
     assert show_number(calculate("-2*0.001"), "tr") == "-0,002"
     assert show_number(0.0, "en") == "0"
+
+
+@pytest.mark.parametrize(
+    ("text", "evidence", "supported"),
+    [
+        ("35%", "3.5%", False),
+        ("125 people", "12.5 people", False),
+        ("1.250", "1,250", True),
+        ("1250", "1.250", True),
+        ("1250.5", "1.250,50", True),
+        ("14.03.2027", "2027-03-14", True),
+        ("2027-03-14", "14.03.2027", True),
+        ("15.03.2027", "2027-03-14", False),
+        ("2.0", "version 2.0", True),
+    ],
+)
+def test_a_number_is_supported_only_by_the_same_number(text, evidence, supported):
+    assert (unsupported(text, evidence) == []) is supported

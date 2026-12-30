@@ -42,7 +42,11 @@ function card(task, again) {
         )
       : null,
     task.state === "running"
-      ? null
+      ? el(
+          "div",
+          {},
+          button(t("stop"), () => api(`runs/${task.run}/stop`, "POST"), { name: "stop", kind: "tiny" }),
+        )
       : el(
           "div",
           { className: "row" },

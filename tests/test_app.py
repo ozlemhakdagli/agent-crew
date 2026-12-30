@@ -3,15 +3,19 @@ import re
 from io import BytesIO
 
 import pytest
+from conftest import FakeModel
 from docx import Document
+from fastapi.testclient import TestClient
+from langsmith.utils import get_env_var, tracing_is_enabled
 
 from agent_crew.crew import CREW, find_agent
 from agent_crew.export import minutes_file
 from agent_crew.settings import Settings
+from agent_crew.store import Store
 from agent_crew.web import create_app
 
 
-def test_captain_answers_small_talk_alone(page):
+def test_coordinator_answers_small_talk_alone(page):
     chat = page.chat("Selam")
     assert [m["text"] for m in chat["messages"]] == ["Selam", "Merhaba!"]
     assert chat["messages"][1]["agents"] == ["compass"] and not chat["busy"]
@@ -25,7 +29,7 @@ def test_researcher_answers_with_a_source_and_every_step_is_kept(page):
     assert run["steps"][0]["sent"] == ["spyglass"] and {step["state"] for step in run["steps"]} == {"done"}
 
 
-def test_critic_sends_the_work_back_only_once(page):
+def test_reviewer_sends_the_work_back_only_once(page):
     page.model.answers["Check the work against"] = '{"verdict": "redo", "note": "Yılı yaz."}'
     page.chat("Kanıt?", ("spyglass", "Bul"))
     assert [s["agent"] for s in page.wait()["steps"]] == ["compass", "spyglass", "lens", "spyglass", "seal"]
@@ -39,7 +43,7 @@ def test_redo_replaces_the_first_draft_and_its_proposal(page):
     assert "Kısalt." in page.model.asked("Write the requested text")[1]
 
 
-def test_later_agents_see_earlier_work_and_the_captain_combines(page):
+def test_later_agents_see_earlier_work_and_the_coordinator_combines(page):
     reply = page.chat("Araştır ve planla", ("spyglass", "Bul"), ("almanac", "Planla"))["messages"][1]
     assert reply["text"] == "Birleşik cevap [1]." and len(reply["approvals"]) == 2
     assert "yüzde 32" in page.model.asked("Break the work into")[0]
@@ -200,18 +204,24 @@ def test_crew_shows_the_work_of_the_week(page):
     page.call("PUT", "/crew/ghost", 404, active=True, note="")
 
 
-def test_work_cut_by_a_restart_is_marked(tmp_path):
-    from agent_crew.store import Store
-
+def test_work_cut_by_a_restart_says_so(tmp_path):
     store = Store(tmp_path / "crew.db")
-    store.add("run", kind="chat", subject="x", title="x", state="running", steps=[], error=None)
-    store.add("task", title="x", due="", owner="quill", state="running", result=None)
-    from conftest import FakeModel, TestClient
+    chat = store.add("chat", title="x", updated="", messages=[{"role": "user", "text": "x", "at": ""}])
+    for subject in (chat["id"], "a deleted chat"):
+        store.add("run", kind="chat", subject=subject, title="x", state="running", steps=[], error=None)
+    meeting = store.add("meeting", title="x", state="running", error=None)
+    earlier = {"text": "Eski sonuç", "warnings": []}
+    store.add("task", title="x", due="", owner="quill", state="running", result=earlier)
+    app = create_app(Settings(data_dir=tmp_path), FakeModel(), lambda query: [])
+    client = TestClient(app, base_url="http://localhost")
 
-    client = TestClient(create_app(Settings(data_dir=tmp_path), FakeModel(), lambda query: []))
-    assert (
-        client.get("/api/runs").json()[0]["state"] == "failed" and client.get("/api/tasks").json()[0]["state"] == "open"
-    )
+    assert {run["state"] for run in client.get("/api/runs").json()} == {"failed"}
+    assert "yarıda kaldı" in client.get(f"/api/chats/{chat['id']}").json()["messages"][-1]["error"]["tr"]
+    cut = client.get(f"/api/meetings/{meeting['id']}").json()
+    assert cut["state"] == "failed" and "yarıda kaldı" in cut["error"]["tr"]
+    task = client.get("/api/tasks").json()[0]
+    assert task["state"] == "open" and task["result"]["text"] == "Eski sonuç"
+    assert "yarıda kaldı" in task["result"]["error"]["tr"]
 
 
 @pytest.mark.parametrize("kind", ["chats", "meetings", "tasks", "library", "memory"])
@@ -232,7 +242,7 @@ def test_the_writer_works_last_whatever_the_plan_says(page):
     assert page.wait()["steps"][0]["sent"] == ["spyglass", "quill"]
 
 
-def test_the_captain_knows_the_crew_and_the_open_work(page):
+def test_the_coordinator_knows_the_crew_and_the_open_work(page):
     page.call("POST", "/tasks", 201, title="Vana al")
     page.chat("Ekipte kim var?")
     asked = page.model.asked("Answer the user directly")[0]
@@ -371,7 +381,7 @@ def test_the_minutes_name_the_agents_by_job_title():
     assert "Araştırmacı: Makale var." in [paragraph.text for paragraph in document.paragraphs]
 
 
-def test_the_captain_knows_which_documents_there_are(page):
+def test_the_coordinator_knows_which_documents_there_are(page):
     page.client.post("/api/library?name=festival-notes.txt", content=b"The garden holds 120 people.")
     page.chat("How many people does the garden hold?")
     assert "festival-notes.txt" in next(system for system, _ in page.model.seen if "Decide who" in system)
@@ -383,7 +393,7 @@ def test_a_warning_names_the_agent_in_both_languages(page):
     assert error["en"].startswith("Coordinator")
 
 
-def test_the_captain_keeps_questions_about_the_users_tasks(page):
+def test_the_coordinator_keeps_questions_about_the_users_tasks(page):
     page.client.post("/api/library?name=notes.txt", content=b"The garden holds 120 people.")
     page.chat("Bugün hangi işlerim var?")
     plan = next(system for system, _ in page.model.seen if "Decide who should handle" in system)
@@ -399,6 +409,99 @@ def test_the_crew_admits_that_it_cannot_see_the_news(page):
     assert "Never guess it" in reply
 
 
-def test_numbers_in_the_captains_own_answer_are_checked_too(page):
+def test_numbers_in_the_coordinators_own_answer_are_checked_too(page):
     page.model.answers["Answer the user directly"] = "Dolar bugün 57,40 TL."
     assert "57,40" in page.chat("Dolar kaç TL?")["messages"][1]["warnings"][0]["tr"]
+
+
+def test_what_the_reviewer_wants_reaches_the_agent(page):
+    page.client.post("/api/library?name=not.txt", content=b"Sera 240 metrekare.")
+    for agent, ask in (("spyglass", "Do the task from the sources"), ("logbook", "Do the task. Use only")):
+        page.model.answers["Check the work against"] = '{"verdict": "redo", "note": "Yılı da yaz."}'
+        page.chat("Sera?", (agent, "Bul"))
+        first, second = page.model.asked(ask)
+        assert "Yılı da yaz." not in first and "Yılı da yaz." in second
+    assert not any("Yılı da yaz." in query for query in page.model.asked("Write one English search query"))
+
+
+def test_a_made_up_number_in_the_minutes_does_not_become_a_fact(page):
+    page.call("POST", "/memory", 201, text="Bütçe 48210 TL")
+    page.model.answers["Close the meeting"] = "- Bütçe 48210 TL.\n- Maliyet 98765 TL."
+    meeting = page.call("POST", "/meetings", 202, topic="Bütçe")["meeting"]
+    page.wait()
+    record = page.call("GET", f"/meetings/{meeting}")
+    assert [("98765" in w["tr"], "48210" in w["tr"]) for w in record["warnings"]] == [(True, False)]
+    text = "\n".join(p.text for p in Document(BytesIO(minutes_file(record))).paragraphs)
+    assert record["warnings"][0]["en"] in text
+    page.model.answers["Answer the user directly"] = "Maliyet 98765 TL, bütçe 48210 TL."
+    warning = page.chat("Maliyet ne?")["messages"][1]["warnings"][0]["tr"]
+    assert "98765" in warning and "48210" not in warning
+
+
+def test_a_meeting_from_an_older_version_still_exports():
+    record = {"language": "en", "title": "x", "created": "2026-12-25T10:00:00", "summary": "- Done."}
+    assert minutes_file({**record, "agenda": [], "lines": [], "jobs": [], "sources": []})
+
+
+def test_the_text_of_a_document_is_not_copied_into_the_chat(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı gizli.".encode())
+    reply = page.chat("Sera alanı?", ("logbook", "Bak"))["messages"][1]
+    assert reply["sources"][0]["title"] == "not.txt" and "gizli" not in json.dumps(reply["sources"])
+
+
+def test_a_failed_second_try_keeps_the_first_result(page):
+    task = page.call("POST", "/tasks", 201, title="Duyuru yaz", owner="quill")
+    path = f"/tasks/{task['id']}"
+    page.call("POST", f"{path}/run", 202, language="tr")
+    page.wait()
+    page.call("PUT", path, state="open")
+    page.model.answers["Write the requested text"] = ""
+    page.call("POST", f"{path}/run", 202, language="tr")
+    page.wait()
+    result = page.call("GET", "/tasks")[0]["result"]
+    assert "Metin." in result["text"] and result["error"]["tr"] == "Model boş cevap verdi."
+
+
+def test_a_running_task_can_be_stopped(page):
+    task = page.call("POST", "/tasks", 201, title="Tara", owner="spyglass")
+    page.model.gate.clear()
+    page.call("POST", f"/tasks/{task['id']}/run", 202, language="tr")
+    run = page.call("GET", "/tasks")[0]["run"]
+    page.call("POST", f"/runs/{run}/stop", 204)
+    page.model.gate.set()
+    page.wait()
+    stopped = page.call("GET", "/tasks")[0]
+    assert stopped["state"] == "open" and stopped["result"]["error"]["tr"] == "Durduruldu."
+
+
+def test_control_characters_do_not_break_a_word_file(page):
+    page.client.post("/api/library?name=not.txt", content=b"Bir\x01iki")
+    document = page.call("GET", "/library")[0]["id"]
+    assert page.call("GET", f"/library/{document}/docx").content[:2] == b"PK"
+    meeting = page.call("POST", "/meetings", 202, topic="Su\x01lama")["meeting"]
+    page.wait()
+    assert page.call("GET", f"/meetings/{meeting}/docx").content[:2] == b"PK"
+
+
+def test_chats_are_listed_with_the_latest_first(page):
+    first, second = page.chat("Bir")["id"], page.chat("İki")["id"]
+    page.chat("Yine bir", chat=first)
+    assert [chat["id"] for chat in page.call("GET", "/chats")] == [first, second]
+
+
+def test_a_task_can_be_changed(page):
+    task = page.call("POST", "/tasks", 201, title="Eski")
+    changed = page.call("PUT", f"/tasks/{task['id']}", title="Yeni", due="2027-01-20")
+    assert (changed["title"], changed["due"], changed["owner"]) == ("Yeni", "2027-01-20", "me")
+    page.call("PUT", f"/tasks/{'a' * 32}", 404, title="Yok")
+
+
+def test_chats_are_never_sent_to_a_tracing_service(page, monkeypatch):
+    seen = []
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_ENDPOINT", "http://127.0.0.1:9")  # nothing may leave the computer if this fails
+    get_env_var.cache_clear()
+    monkeypatch.setattr("agent_crew.chat.plan_steps", lambda *_: seen.append(tracing_is_enabled()) or [])
+    page.chat("x")
+    get_env_var.cache_clear()
+    assert seen == [False]

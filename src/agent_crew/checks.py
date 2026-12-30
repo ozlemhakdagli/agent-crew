@@ -10,6 +10,7 @@ import re
 from .messages import Message
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+DATE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")  # 14.03.2027 is the same day as 2027-03-14
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 OPERATORS = {
     ast.Add: operator.add,
@@ -22,17 +23,19 @@ OPERATORS = {
 
 
 def _forms(number: str) -> set[str]:
-    """1.250,50 and 1250.5 are the same number; a lone separator can mean thousands or decimals, so keep both."""
-    forms = {re.sub(r"[.,]", "", number)}
-    last = max(number.rfind("."), number.rfind(","))
-    if last > 0:
-        whole, part = re.sub(r"[.,]", "", number[:last]), number[last + 1 :].rstrip("0")
-        forms.add(f"{whole}.{part}" if part else whole)
+    """1.250,50 and 1250.5 are the same number. Three digits after a lone separator can be thousands or decimals."""
+    *whole, part = re.split(r"[.,]", number)
+    if not whole:
+        return {number}
+    forms = {f"{''.join(whole)}.{part}".rstrip("0").rstrip(".")}
+    if len(part) == 3:
+        forms.add("".join(whole) + part)
     return forms
 
 
 def unsupported(text: str, evidence: str) -> list[str]:
     """Numbers in the text that the evidence never mentions. Single digits are too common to mean anything."""
+    text, evidence = (DATE.sub(r"\1 \2 \3", part) for part in (text, evidence))
     known = {form for number in NUMBER.findall(evidence) for form in _forms(number)}
     return [number for number in NUMBER.findall(text) if len(number) > 1 and not _forms(number) & known]
 

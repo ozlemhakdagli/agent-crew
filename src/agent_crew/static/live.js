@@ -22,7 +22,7 @@ export async function connect() {
   let last = 0;
   for (;;) {
     try {
-      const news = await api(`activity?after=${last}&wait=${last ? 20 : 0}`);
+      const news = await api(`activity?after=${last}&wait=${last ? 5 : 0}`);
       const lost = last && news.last < last;
       news.events.forEach(take);
       if (last && (news.events.length || lost)) for (const listener of listeners) listener(news.events);

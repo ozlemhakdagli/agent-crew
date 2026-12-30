@@ -65,7 +65,7 @@ class Page:
         self.model = FakeModel()
         self.found = [PAPER]
         self.app = create_app(Settings(data_dir=folder), self.model, lambda query: self.found)
-        self.client = TestClient(self.app)
+        self.client = TestClient(self.app, base_url="http://localhost")
 
     def call(self, method: str, path: str, status: int = 200, **body):
         response = self.client.request(method, f"/api{path}", json=body or None)

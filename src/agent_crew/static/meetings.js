@@ -64,9 +64,9 @@ function detail(meeting, approvals, again) {
   sayForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!note.value.trim()) return;
-    draft = "";
     note.blur();
-    await api(`meetings/${meeting.id}/notes`, "POST", { text: note.value }).catch(() => {});
+    await api(`meetings/${meeting.id}/notes`, "POST", { text: note.value });
+    draft = "";
     again();
   });
   const speaker = live && [...working.values()].find((step) => step.subject === meeting.id);
@@ -120,7 +120,13 @@ function detail(meeting, approvals, again) {
       meeting.error && el("p", { className: "notice notice-error", textContent: both(meeting.error) }),
     ),
     meeting.summary
-      ? el("section", { className: "card marked" }, el("h3", { textContent: t("summary") }), rich(meeting.summary))
+      ? el(
+          "section",
+          { className: "card marked" },
+          el("h3", { textContent: t("summary") }),
+          rich(meeting.summary),
+          warnings(meeting.warnings),
+        )
       : null,
     ...meeting.approvals
       .map((id) => approvals.find((item) => item.id === id))
