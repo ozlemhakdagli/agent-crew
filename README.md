@@ -132,7 +132,7 @@ An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tu
 | Every expected fact in the answer | 30 / 30 | 89% to 100% |
 | Says that the documents do not answer | 8 / 8 | 68% to 100% |
 
-The first measurement found that the archivist missed documents written in another language than the question. It now searches with words in both languages, which costs one more model call. Three of these questions led to that change, and the documents are short, so expect lower results on your own files. Run it with `python -m agent_crew.evaluate_answers`; it also saves every answer, because code can find a fact but cannot judge a sentence.
+The first measurement found that the archivist missed documents written in another language than the question. The archivist, the writer and the meetings now search with words in both languages, which costs one more model call for each search. Three of these questions led to that change, and the documents are short, so expect lower results on your own files. Run it with `python -m agent_crew.evaluate_answers`; it also saves every answer, because code can find a fact but cannot judge a sentence.
 
 ## Limitations
 

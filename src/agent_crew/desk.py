@@ -46,6 +46,7 @@ class Desk:
         self.request = request
         self.sources: list[Source] = []
         self._tools = tools
+        self._search_words: dict[str, str] = {}
         self._evidence = [request, date.today().isoformat()]
         self._work: dict[str, Callable[[str, str], Outcome]] = {
             "spyglass": self._search_papers,
@@ -118,7 +119,7 @@ class Desk:
         return Outcome(answer, cites=True)
 
     def _search_own(self, task: str, before: str) -> Outcome:
-        found = self._tools.library.search(f"{self.request} {task} {self._search_words(task)}", 4)
+        found = self._search(f"{self.request}\n{task}", 4)
         notes = self._notes()
         if not found and not notes:
             return Outcome(
@@ -133,18 +134,25 @@ class Desk:
         material += f"\n\nNotes in the memory:\n<data>{notes}</data>"
         return Outcome(self.ask("logbook", f"Do the task. {cite}", material), cites=bool(found))
 
-    def _search_words(self, task: str) -> str:
-        """The search compares words, so a question in one language would miss a document in the other."""
+    def _search(self, request: str, limit: int) -> list[Source]:
+        """The search compares words, so a request in one language would miss a document in the other.
+
+        The model therefore names the search words in both. The request itself is only the way out when they find
+        nothing: its everyday words ("write", "the", "to") would pull in any document in the same language.
+        """
         if not self._tools.library.items():
-            return ""
-        ask = (
-            "Write search words for the request, to find the answer in the user's documents: the 3 to 6 most telling "
-            "words in Turkish and the same words in English, on one line. Answer only with the words."
-        )
-        try:
-            return self.ask("logbook", ask, f"Request: {self.request}\nTask: {task}")[:300]
-        except UnusableAnswer:  # the user's own words are still there to search with
-            return ""
+            return []
+        if request not in self._search_words:  # work that is sent back asks for the same again
+            ask = (
+                "Write search words for the request, to find the answer in the user's documents: the 3 to 6 most "
+                "telling words in Turkish and the same words in English, on one line. Answer only with the words."
+            )
+            try:
+                self._search_words[request] = self.ask("logbook", ask, f"Request: {request}")[:300]
+            except UnusableAnswer:
+                self._search_words[request] = ""
+        search = self._tools.library.search
+        return search(self._search_words[request], limit) or search(request, limit)
 
     def _notes(self) -> str:
         return "\n".join(f"- {note['text']}" for note in self.store.all("memory", 20))
@@ -156,7 +164,7 @@ class Desk:
         )
         notes = self._notes()
         self.support(notes)
-        facts = f"{self.known(f'{self.request} {task}')}\n\nNotes in the memory:\n{notes}"
+        facts = f"{self.known(f'{self.request}\n{task}')}\n\nNotes in the memory:\n{notes}"
         material = f"{self._material(task, before, facts)}\n\nUse only the facts the reader needs. Never put "
         material += "budgets, costs or internal notes into a text for other people unless the user asked for it."
         text = re.sub(r"^```\w*\n|\n```$", "", self.ask("quill", ask, material)).strip()
@@ -221,9 +229,9 @@ class Desk:
         """The newest documents by name, so that the coordinator knows what can be looked up."""
         return ", ".join(re.sub(r"\s+", " ", item["name"])[:60] for item in self._tools.library.items()[:10])
 
-    def known(self, query: str) -> str:
-        """What the user's documents say, as numbered sources."""
-        return self._numbered(self._tools.library.search(query, 3))
+    def known(self, request: str) -> str:
+        """What the user's documents say about it, as numbered sources."""
+        return self._numbered(self._search(request, 3))
 
     def situation(self) -> str:
         """What the coordinator knows: the date, open tasks, waiting decisions, memory and the last meeting."""

@@ -524,3 +524,36 @@ def test_the_archivist_still_searches_when_the_search_words_are_unusable(page):
 def test_no_search_words_are_asked_for_without_documents(page):
     page.chat("Sera alanı nedir?", ("logbook", "Bak"))
     assert page.model.asked("Write search words") == []
+
+
+def test_the_writer_finds_a_document_in_the_other_language(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.model.answers["Write search words"] = "sera alanı greenhouse area"
+    page.chat("Write about the greenhouse", ("quill", "Write it"))
+    assert "240 metrekare" in page.model.asked("Write the requested text")[0]
+
+
+def test_a_meeting_finds_a_document_in_the_other_language(page):
+    page.client.post("/api/library?name=not.txt", content=b"The greenhouse covers 240 square metres.")
+    page.model.answers["Write search words"] = "sera alanı greenhouse area"
+    meeting = hold_meeting(page, topic="Sera", members=["divider", "lens"])
+    assert [source["title"] for source in meeting["sources"]] == ["not.txt"]
+
+
+def test_work_sent_back_does_not_ask_for_the_same_search_words_again(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.model.answers["Check the work against"] = '{"verdict": "redo", "note": "Kısa yaz."}'
+    page.chat("Sera duyurusu yaz", ("quill", "Yaz"))
+    assert len(page.model.asked("Write the requested text")) == 2
+    assert len(page.model.asked("Write search words")) == 1
+
+
+def test_everyday_words_of_the_request_do_not_push_the_right_document_away(page):
+    for number in range(4):
+        page.client.post(
+            f"/api/library?name=other{number}.txt", content=b"Write to the team about the plan and the move."
+        )
+    page.client.post("/api/library?name=not.txt", content=b"Sunucu Helsinki'ye gidiyor.")
+    page.model.answers["Write search words"] = "sunucu server"
+    reply = page.chat("Write to the team about the move", ("logbook", "Look it up"))["messages"][1]
+    assert [source["title"] for source in reply["sources"]] == ["not.txt"]
