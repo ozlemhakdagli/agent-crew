@@ -20,10 +20,15 @@ from .runs import Hub, Run
 from .settings import load_settings
 from .store import Store
 
+# With a document in the library the captain has to tell questions about documents and about tasks apart.
+DOCUMENT = b"The garden holds at most 120 people. The budget is 48,000."
+
 
 def measure(cases: list[dict], model, folder: Path) -> list[dict]:
     store = Store(folder / "crew.db")
-    tools = Tools(model, lambda query: [], Library(folder / "library"), store)
+    library = Library(folder / "library")
+    library.add("garden-notes.txt", DOCUMENT)
+    tools = Tools(model, lambda query: [], library, store)
     rows = []
     for case in cases:
         run = Run(store.add("run", kind="chat", subject="", steps=[]), store, Hub())

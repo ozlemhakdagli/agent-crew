@@ -20,8 +20,9 @@ PLAN = (
     "Decide who should handle the request. The agents:\n%s\n"
     "Answer only with a JSON list of at most 3 objects in working order: "
     '[{"agent": "short name", "task": "what exactly to do"}]. Use as few agents as possible, usually one. '
-    "Answer [] when you can reply yourself: greetings, opinions, questions about this crew, about who you are or "
-    "about the user's day."
+    "Answer [] when you can reply yourself: greetings, opinions, questions about this crew or about who you are. "
+    "You see the user's task list yourself, so also answer [] when they ask what they have to do, what is due or what "
+    "is late."
 )
 USES = {
     "spyglass": "finds academic papers and evidence on a topic",
@@ -70,7 +71,8 @@ def plan_steps(desk: Desk, material: str) -> list[dict]:
         available.remove("divider")  # nothing to calculate without a number
     crew = "\n".join(f"- {agent}: {USES[agent]}" for agent in available)
     if "logbook" in available and (names := desk.document_names()):
-        crew += f"\nDocuments that logbook can read: {names}. Give it every question they may answer."
+        crew += f"\nDocuments that logbook can read: {names}. Give it every question they may answer, but "
+        crew += "never about the user's tasks and due dates."
     steps = []
     for item in parse_objects(desk.ask("compass", PLAN % crew, material)):
         agent, task = find_agent(item.get("agent")), str(item.get("task") or "").strip()

@@ -381,3 +381,11 @@ def test_a_warning_names_the_agent_in_both_languages(page):
     error = page.call("PUT", "/crew/compass", 422, active=False)["error"]
     assert error["tr"].startswith("Koordinatör")
     assert error["en"].startswith("Coordinator")
+
+
+def test_the_captain_keeps_questions_about_the_users_tasks(page):
+    page.client.post("/api/library?name=notes.txt", content=b"The garden holds 120 people.")
+    page.chat("Bugün hangi işlerim var?")
+    plan = next(system for system, _ in page.model.seen if "Decide who should handle" in system)
+    assert "You see the user's task list yourself" in plan
+    assert "never about the user's tasks" in plan
