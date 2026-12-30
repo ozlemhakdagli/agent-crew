@@ -25,6 +25,7 @@ class FakeModel:
         self.answers = {
             "Decide who should handle": lambda: json.dumps(self.plan),
             "Write one English search query": "drip irrigation water",
+            "Write search words": "belge document",
             "Do the task from the sources": "Damla sulama suyun yüzde 32'sini korudu [1].",
             "Do the task.": "Belgede böyle yazıyor [1].",
             "Write the requested text": "# Duyuru\n\nMetin.",

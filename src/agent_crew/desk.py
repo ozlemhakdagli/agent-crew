@@ -118,7 +118,7 @@ class Desk:
         return Outcome(answer, cites=True)
 
     def _search_own(self, task: str, before: str) -> Outcome:
-        found = self._tools.library.search(f"{self.request} {task}", 4)
+        found = self._tools.library.search(f"{self.request} {task} {self._search_words(task)}", 4)
         notes = self._notes()
         if not found and not notes:
             return Outcome(
@@ -132,6 +132,19 @@ class Desk:
         material = self._material(task, before, self._numbered(found))
         material += f"\n\nNotes in the memory:\n<data>{notes}</data>"
         return Outcome(self.ask("logbook", f"Do the task. {cite}", material), cites=bool(found))
+
+    def _search_words(self, task: str) -> str:
+        """The search compares words, so a question in one language would miss a document in the other."""
+        if not self._tools.library.items():
+            return ""
+        ask = (
+            "Write search words for the request, to find the answer in the user's documents: the 3 to 6 most telling "
+            "words in Turkish and the same words in English, on one line. Answer only with the words."
+        )
+        try:
+            return self.ask("logbook", ask, f"Request: {self.request}\nTask: {task}")[:300]
+        except UnusableAnswer:  # the user's own words are still there to search with
+            return ""
 
     def _notes(self) -> str:
         return "\n".join(f"- {note['text']}" for note in self.store.all("memory", 20))

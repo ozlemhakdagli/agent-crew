@@ -123,6 +123,17 @@ The steps are a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Th
 
 An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tuned on these same requests, so expect somewhat lower results on new ones. Run it again, with the model server on this computer, with `python -m agent_crew.evaluate`. A number after it repeats the round, because answers vary a little.
 
+### Are the answers complete?
+
+[evaluation/answers.json](evaluation/answers.json) holds 38 questions in Turkish and English about three made-up [documents](evaluation/documents). For 30 of them the facts that a good answer holds were written by hand, and code looks for them. The documents do not answer the other 8, so the crew should say so. One round with Gemma 4 12B:
+
+| Result | One round of 38 | 95% range |
+| :--- | :--- | :--- |
+| Every expected fact in the answer | 30 / 30 | 89% to 100% |
+| Says that the documents do not answer | 8 / 8 | 68% to 100% |
+
+The first measurement found that the archivist missed documents written in another language than the question. It now searches with words in both languages, which costs one more model call. Three of these questions led to that change, and the documents are short, so expect lower results on your own files. Run it with `python -m agent_crew.evaluate_answers`; it also saves every answer, because code can find a fact but cannot judge a sentence.
+
 ## Limitations
 
 - Small models write weak text and repeat each other in meetings. Read the results, not only the summary.
@@ -136,7 +147,7 @@ An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tu
 | :--- | :--- |
 | `src/agent_crew/` | The application: agents (`crew.py`, `desk.py`), chat and meetings (`chat.py`, `meeting.py`), background work (`jobs.py`, `runs.py`), proposals (`approvals.py`), checks (`checks.py`), storage (`store.py`, `library.py`), the web service (`web.py`, `routes/`) and the page (`static/`, plain JavaScript without a build step). |
 | `tests/` | Pytest tests. They use a stand-in model and need no server. |
-| `evaluation/` | The requests that measure the coordinator. |
+| `evaluation/` | The requests that measure the coordinator, and the questions and documents that measure the answers. |
 | `docs/threat-model.md` | The risks, what is done about each one and the test for it. |
 | `Dockerfile`, `compose.yml` | The image and the single service with its data volume. |
 | `pyproject.toml` | Python package metadata and dependencies. |

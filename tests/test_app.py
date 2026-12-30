@@ -505,3 +505,22 @@ def test_chats_are_never_sent_to_a_tracing_service(page, monkeypatch):
     page.chat("x")
     get_env_var.cache_clear()
     assert seen == [False]
+
+
+def test_the_archivist_finds_a_document_in_the_other_language(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.model.answers["Write search words"] = "sera alanı greenhouse area"
+    reply = page.chat("How big is the greenhouse?", ("logbook", "Look it up"))["messages"][1]
+    assert [source["title"] for source in reply["sources"]] == ["not.txt"]
+
+
+def test_the_archivist_still_searches_when_the_search_words_are_unusable(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.model.answers["Write search words"] = ""
+    reply = page.chat("Sera alanı nedir?", ("logbook", "Bak"))["messages"][1]
+    assert [source["title"] for source in reply["sources"]] == ["not.txt"]
+
+
+def test_no_search_words_are_asked_for_without_documents(page):
+    page.chat("Sera alanı nedir?", ("logbook", "Bak"))
+    assert page.model.asked("Write search words") == []

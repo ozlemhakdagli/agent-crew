@@ -30,7 +30,8 @@ USES = {
     "logbook": "answers from the user's own uploaded documents, notes and earlier decisions",
     "quill": "writes a text: e-mail, report, summary, announcement",
     "almanac": "turns a goal into tasks with dates",
-    "divider": "works out amounts, budgets, percentages, durations",
+    "divider": "does arithmetic with numbers that the request itself gives; logbook looks up an amount or budget that "
+    "a document states",
 }
 REVIEW = (
     "Check the work against the request. Answer only with a JSON object: "
