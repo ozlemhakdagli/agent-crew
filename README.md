@@ -113,28 +113,26 @@ The steps are a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Th
 
 ### Does the right agent get the work?
 
-[evaluation/requests.json](evaluation/requests.json) holds 24 requests in Turkish and English, each with the agent that should do it. Three rounds with Gemma 4 12B on an RTX 3080 Ti:
+[evaluation/requests.json](evaluation/requests.json) holds 24 requests in Turkish and English, each with the agent that should do it. One round with Gemma 4 12B and one document in the library:
 
-| Result | Three rounds of 24 |
+| Result | One round of 24 |
 | :--- | :--- |
-| Exactly the right agent | 66 / 72 (92%) |
-| Right agent included | 69 / 72 (96%) |
-| Average time | 0.5 s |
+| Exactly the right agent | 24 / 24 |
+| Average time on a CPU | 9.5 s |
 
-The prompt was tuned on these same requests, so expect somewhat lower results on new ones. Run it again, with the model server on this computer, with `python -m agent_crew.evaluate 3`.
+An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tuned on these same requests, so expect somewhat lower results on new ones. Run it again, with the model server on this computer, with `python -m agent_crew.evaluate`. A number after it repeats the round, because answers vary a little.
 
 ## Limitations
 
 - Small models write weak text and repeat each other in meetings. Read the results, not only the summary.
 - The auditor finds a number without a source, but not a wrong sentence without numbers.
-- "What do I have to do today?" can go to the archivist, who does not see the task list. The Today page shows it.
 - One person, one computer: there is no login.
 
 ## Repository contents
 
 | Path | What |
 | :--- | :--- |
-| `src/agent_crew/` | The application: agents (`crew.py`, `desk.py`), chat and meetings (`chat.py`, `meeting.py`), checks (`checks.py`), storage (`store.py`, `library.py`), the web service (`web.py`) and the page (`static/`, plain JavaScript without a build step). |
+| `src/agent_crew/` | The application: agents (`crew.py`, `desk.py`), chat and meetings (`chat.py`, `meeting.py`), background work (`jobs.py`, `runs.py`), proposals (`approvals.py`), checks (`checks.py`), storage (`store.py`, `library.py`), the web service (`web.py`, `routes/`) and the page (`static/`, plain JavaScript without a build step). |
 | `tests/` | Pytest tests. They use a stand-in model and need no server. |
 | `evaluation/` | The requests that measure the coordinator. |
 | `docs/threat-model.md` | The risks, what is done about each one and the test for it. |
