@@ -1,6 +1,6 @@
 # Agent Crew
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![tests](https://img.shields.io/github/actions/workflow/status/ozlemhakdagli/agent-crew/ci.yml?branch=main&label=tests)](https://github.com/ozlemhakdagli/agent-crew/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
@@ -172,4 +172,4 @@ python -m venv .venv
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Copyright ozlemhakdagli. Licensed under the GNU Affero General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
