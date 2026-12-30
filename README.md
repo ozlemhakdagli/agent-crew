@@ -92,7 +92,7 @@ Settings are read from `.env`. Copy `.env.example` to `.env` and edit it. The fi
 Ten themes: Sea, Space, Forest, Office, Modern, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade. In all but Office and Modern the agents have nicknames, and the map has a moving scene. The scene stands still if your system asks for reduced motion.
 
 <p align="center">
-  <img src="assets/images/themes.png" alt="Office, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade themes" width="100%" />
+  <img src="assets/images/themes.png" alt="Sea, Wizard School, Cat and Bird, Pink Detective, Comic Book and Arcade themes" width="100%" />
 </p>
 
 ## How a message is handled
