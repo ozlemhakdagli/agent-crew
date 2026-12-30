@@ -4,7 +4,15 @@ from pathlib import Path
 import pytest
 from conftest import FakeModel
 
-from agent_crew.evaluate_answers import admits_gap, changed_numbers, contains, interval, measure
+from agent_crew.evaluate_answers import (
+    admits_gap,
+    all_documents,
+    changed_numbers,
+    contains,
+    interval,
+    measure,
+    one_agent,
+)
 
 FOLDER = Path(__file__).parent.parent / "evaluation"
 
@@ -76,7 +84,17 @@ def test_changed_numbers_are_counted_without_source_and_list_numbers():
 def test_every_expected_fact_is_really_in_the_documents():
     text = "\n".join(path.read_text(encoding="utf-8") for path in (FOLDER / "documents").glob("*.md"))
     cases = json.loads((FOLDER / "answers.json").read_text(encoding="utf-8"))
-    assert len(cases) == 38
+    assert len(cases) == 46
     assert sum(not case["facts"] for case in cases) == 8
-    absent = [fact for case in cases for fact in case["facts"] if not contains(text, fact)]
+    absent = [fact for case in cases if not case.get("steps") for fact in case["facts"] if not contains(text, fact)]
     assert absent == []
+
+
+@pytest.mark.parametrize(("respond", "calls"), [(one_agent, 2), (all_documents, 1)])
+def test_one_agent_answers_without_plan_and_review(tmp_path, respond, calls):
+    model = FakeModel()
+    model.answers["Answer the request."] = "The limit is 120 people [1]."
+    case = {"question": "How many people?", "language": "en", "facts": [["120"]]}
+    [row] = measure([case], {"garden.md": "The garden holds at most 120 people."}, model, tmp_path, respond)
+    assert (row["found"], row["calls"], row["warnings"]) == (1, calls, [])
+    assert "at most 120 people" in model.asked("Answer the request.")[0]

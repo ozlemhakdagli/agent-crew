@@ -561,5 +561,115 @@
   "question": "Belgelerimize göre Harbor'ı kaç kişi kullanıyor?",
   "language": "tr",
   "facts": []
+ },
+ {
+  "question": "Destek bütçesi toplam 2027 bütçesinin yüzde kaçı?",
+  "language": "tr",
+  "facts": [
+   [
+    "19,8",
+    "19.8",
+    "19,79",
+    "19.79"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "What do corporate licences for 25 users cost with the new price, and how much more is that than before?",
+  "language": "en",
+  "facts": [
+   [
+    "975"
+   ],
+   [
+    "75"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "By what percentage does the 2027 budget grow compared with last year?",
+  "language": "en",
+  "facts": [
+   [
+    "15.7",
+    "15.66",
+    "15.67",
+    "15,66"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Kurumsal lisansın fiyatı yüzde kaç artıyor?",
+  "language": "tr",
+  "facts": [
+   [
+    "8,3",
+    "8.3",
+    "8,33",
+    "8.33"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "How many days are there between the feature freeze and the public release?",
+  "language": "en",
+  "facts": [
+   [
+    "32"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Müşterilere 1 Nisan'daki fiyat değişikliğini anlatan kısa bir e-posta yaz; 40 kullanıcılı bir şirketin yeni toplam ücretini de örnek ver.",
+  "language": "tr",
+  "facts": [
+   [
+    "1.560",
+    "1560",
+    "1,560"
+   ],
+   [
+    "39"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Write a short note to the team with the release date and the share of the test group that answered the form last time, in percent.",
+  "language": "en",
+  "facts": [
+   [
+    "9 March",
+    "March 9"
+   ],
+   [
+    "63",
+    "63.3",
+    "63.33"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Sunuculara ve desteğe ayrılan para toplam ne kadar, dağıtılmamış paradan ne kadar fazla?",
+  "language": "tr",
+  "facts": [
+   [
+    "165.000",
+    "165,000",
+    "165000"
+   ],
+   [
+    "60.000",
+    "60,000",
+    "60000"
+   ]
+  ],
+  "steps": true
  }
 ]

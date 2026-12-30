@@ -1,7 +1,7 @@
-"""python -m agent_crew.evaluate_answers [rounds]: are the answers complete, and does the crew say what it cannot find?
+"""python -m agent_crew.evaluate_answers [crew|one|all] [rounds]: are the answers complete, and are gaps admitted?
 
 The facts that a good answer holds were written by hand; code looks for them. No facts means that the documents do not
-answer the question, so the crew should say so.
+answer the question, so the crew should say so. "one" and "all" ask a single agent instead, to compare.
 """
 
 from __future__ import annotations
@@ -16,12 +16,13 @@ from pathlib import Path
 
 from .chat import answer
 from .checks import CITATION, LIST_NUMBER, NUMBER, unsupported
-from .desk import Desk, Tools
+from .desk import CITE, Desk, Tools
 from .library import Library
 from .llm import BudgetedModel, HttpChatModel, UnusableAnswer
 from .messages import AppError
 from .runs import Hub, Run
 from .settings import load_settings
+from .sources import Source
 from .store import Store
 
 FOLDER = Path("evaluation")
@@ -62,6 +63,32 @@ def interval(right: int, count: int) -> tuple[float, float]:
     return (middle - spread) / (1 + z * z / count), (middle + spread) / (1 + z * z / count)
 
 
+def _alone(desk: Desk, sources: str) -> dict:
+    material = f"Request of the user: {desk.request}\n\nSources:\n<data>{sources}</data>"
+    text = desk.ask("logbook", f"Answer the request. {CITE}", material)
+    return {"text": text, "agents": ["logbook"], "warnings": desk.audit(text, cites=True)}
+
+
+def one_agent(desk: Desk, documents: dict[str, str]) -> dict:
+    """The same search as the crew, but no plan, no other agents and no review."""
+    return _alone(desk, desk.known(desk.request, 4))
+
+
+def all_documents(desk: Desk, documents: dict[str, str]) -> dict:
+    """No search either: everything is in the prompt. Only possible while the documents are short."""
+    sources = "\n\n".join(f"[{n}] {name} (-)\n{text}" for n, (name, text) in enumerate(documents.items(), 1))
+    desk.sources += [Source(name, name, None, text) for name, text in documents.items()]
+    desk.support(sources)
+    return _alone(desk, sources)
+
+
+def whole_crew(desk: Desk, documents: dict[str, str]) -> dict:
+    return answer(desk, [])
+
+
+WAYS = {"crew": whole_crew, "one": one_agent, "all": all_documents}
+
+
 def changed_numbers(rows: list[dict]) -> tuple[int, int]:
     """Make every number in the answers wrong by one in its last digit: how many does the auditor notice?"""
     noticed = count = 0
@@ -74,7 +101,7 @@ def changed_numbers(rows: list[dict]) -> tuple[int, int]:
     return noticed, count
 
 
-def measure(cases: list[dict], documents: dict[str, str], model, folder: Path) -> list[dict]:
+def measure(cases: list[dict], documents: dict[str, str], model, folder: Path, respond=whole_crew) -> list[dict]:
     store = Store(folder / "crew.db")
     library = Library(folder / "library")
     for name, text in documents.items():
@@ -86,7 +113,7 @@ def measure(cases: list[dict], documents: dict[str, str], model, folder: Path) -
         desk = Desk(Tools(counted, lambda query: [], library, store), run, case["language"], case["question"])
         began = time.perf_counter()
         try:
-            result = answer(desk, [])
+            result = respond(desk, documents)
         except UnusableAnswer as error:  # a bad answer is a result; an outage ends the measurement
             result = {"text": "", "agents": [], "warnings": [error.message.both()]}
         missing = [fact for fact in case["facts"] if not contains(result["text"], fact)]
@@ -115,12 +142,13 @@ def _share(name: str, right: int, count: int) -> str:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    way = next((word for word in sys.argv[1:] if word in WAYS), "crew")
+    rounds = next((int(word) for word in sys.argv[1:] if word.isdigit()), 1)
     cases = json.loads((FOLDER / "answers.json").read_text(encoding="utf-8")) * rounds
     documents = {path.name: path.read_text(encoding="utf-8") for path in sorted((FOLDER / "documents").glob("*.md"))}
     with tempfile.TemporaryDirectory() as folder:
         try:
-            rows = measure(cases, documents, HttpChatModel(load_settings()), Path(folder))
+            rows = measure(cases, documents, HttpChatModel(load_settings()), Path(folder), WAYS[way])
         except AppError as error:
             sys.exit(error.message.en)
     for row in rows:
@@ -128,18 +156,21 @@ def main() -> None:
         mark = f"{row['found']}/{facts}" if facts else "ok " if row["admits"] else "NO "
         missing = "; ".join(fact[0] for fact in row["missing"])
         print(f"{mark} {row['question'][:90]}" + (f"  missing: {missing}" if missing else ""))
-    asked, open_ones = [row for row in rows if row["facts"]], [row for row in rows if not row["facts"]]
+    asked = [row for row in rows if row["facts"] and not row.get("steps")]
+    steps = [row for row in rows if row.get("steps")]
+    open_ones = [row for row in rows if not row["facts"]]
     print()
     print(_share("Complete answers", sum(not row["missing"] for row in asked), len(asked)))
     print(f"Facts found: {sum(row['found'] for row in asked)}/{sum(len(row['facts']) for row in asked)}")
     print(_share("Says that the documents do not answer", sum(row["admits"] for row in open_ones), len(open_ones)))
+    print(_share("Right results that need more than looking up", sum(not row["missing"] for row in steps), len(steps)))
     if (changed := changed_numbers(asked))[1]:
         print(_share("Wrong numbers that the auditor notices", *changed))
     seconds, calls = (sum(row[key] for row in rows) / len(rows) for key in ("seconds", "calls"))
     print(f"Average: {seconds:.1f} s, {calls:.1f} calls")
     results = FOLDER / "results"  # not committed
     results.mkdir(exist_ok=True)
-    path = results / f"answers-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    path = results / f"answers-{way}-{time.strftime('%Y%m%d-%H%M%S')}.json"
     path.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Every answer: {path}")
 

@@ -123,19 +123,25 @@ The steps are a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Th
 
 An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tuned on these same requests, so expect somewhat lower results on new ones. Run it again, with the model server on this computer, with `python -m agent_crew.evaluate`. A number after it repeats the round, because answers vary a little.
 
-### Are the answers complete?
+### Are the answers complete, and does a crew help?
 
-[evaluation/answers.json](evaluation/answers.json) holds 38 questions in Turkish and English about three made-up [documents](evaluation/documents). For 30 of them the facts that a good answer holds were written by hand, and code looks for them. The documents do not answer the other 8, so the crew should say so. One round with Gemma 4 12B:
+[evaluation/answers.json](evaluation/answers.json) holds 46 questions in Turkish and English about three made-up [documents](evaluation/documents). The facts that a good answer holds were written by hand, and code looks for them. The same model, Gemma 4 12B on an RTX 3080 Ti, answered them in three ways, one round each:
 
-| Result | One round of 38 | 95% range |
-| :--- | :--- | :--- |
-| Every expected fact in the answer | 30 / 30 | 89% to 100% |
-| Says that the documents do not answer | 8 / 8 | 68% to 100% |
-| Wrong numbers that the auditor notices | 41 / 60 | 56% to 79% |
+| Result | The crew | One agent, same search | One agent, all documents in the prompt |
+| :--- | :--- | :--- | :--- |
+| Every expected fact in the answer | 29 / 30 | 30 / 30 | 30 / 30 |
+| Says that the documents do not answer | 8 / 8 | 8 / 8 | 8 / 8 |
+| Right result when a sum or a text is needed too | 5 / 8 | 5 / 8 | 7 / 8 |
+| Average time for a question of the first two rows | 3.3 s | 1.7 s | 1.9 s |
+| Model calls for the same | 4.1 | 2 | 1 |
 
-The first measurement found that the archivist missed documents written in another language than the question. The archivist, the writer and the meetings now search with words in both languages, which costs one more model call for each search. Three of these questions led to that change, and the documents are short, so expect lower results on your own files. For the last row, code makes each number of two or more digits in those answers wrong by one. The auditor misses it when the wrong number stands somewhere else in the material. It gave no warning on the right answers.
+**On questions about documents the crew is not better than one agent, and it takes twice as long.** What the crew adds is not measured here: tasks, proposals that wait for your yes, meetings and a record of who did what. Putting everything into the prompt works only while the documents are short, as these are.
 
-Run it with `python -m agent_crew.evaluate_answers`; it also saves every answer, because code can find a fact but cannot judge a sentence.
+The numbers are small: 29 of 30 can mean anything from 83% to 99%, and 5 of 8 from 31% to 86%. The search was improved with some of these questions, so expect lower results on your own files.
+
+The auditor was measured on the crew's answers to the first 30 questions. Code made each number of two or more digits wrong by one, and the auditor noticed 41 of 57. It misses a wrong number that stands somewhere else in the material.
+
+Run it with `python -m agent_crew.evaluate_answers`, and add `one` or `all` for the other two columns. It also saves every answer, because code can find a fact but cannot judge a sentence.
 
 ## Limitations
 

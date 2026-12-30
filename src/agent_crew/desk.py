@@ -233,9 +233,9 @@ class Desk:
         """The newest documents by name, so that the coordinator knows what can be looked up."""
         return ", ".join(re.sub(r"\s+", " ", item["name"])[:60] for item in self._tools.library.items()[:10])
 
-    def known(self, request: str) -> str:
+    def known(self, request: str, limit: int = 3) -> str:
         """What the user's documents say about it, as numbered sources."""
-        return self._numbered(self._search(request, 3))
+        return self._numbered(self._search(request, limit))
 
     def situation(self) -> str:
         """What the coordinator knows: the date, open tasks, waiting decisions, memory and the last meeting."""
