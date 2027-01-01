@@ -63,6 +63,6 @@ jobs:
         with:
           persist-credentials: false
       - run: docker compose up -d --build
-      - run: curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8030/ | grep -q "Agent Crew"
+      - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://localhost:8030/ | grep -q "Agent Crew"
       - run: docker compose logs
         if: failure()

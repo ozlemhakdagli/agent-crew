@@ -29,7 +29,7 @@ A crew of eight AI agents for one person. You write a job in a web page, a coord
 - Documents: search in your own PDF, TXT and MD files
 - Memory: short facts and decisions that the crew keeps in mind
 - Live map of who is working, and a replay of the last job
-- Work done by code, not by the model: sums, due dates, and the check for numbers and source numbers without support
+- Work done by code, not by the model: sums, days between dates, due dates, and the check for numbers and source numbers without support
 - Delete data by group: chats, meetings, tasks, documents or memory
 - Ten themes
 
@@ -40,7 +40,7 @@ A crew of eight AI agents for one person. You write a job in a web page, a coord
 | Coordinator | Gives out the work, chairs meetings and brings the results together |
 | Researcher | Searches academic papers on [OpenAlex](https://openalex.org) and cites them |
 | Archivist | Searches your documents and the memory |
-| Analyst | Sets up a sum; code works it out |
+| Analyst | Sets up a sum, with numbers and dates from the request or your documents; code works it out |
 | Planner | Splits a goal into tasks with dates |
 | Writer | Drafts texts from your documents and the other agents' findings |
 | Reviewer | Looks for gaps and can send the work back once |
@@ -109,25 +109,46 @@ graph LR
   S --> A[Proposals wait for you]
 ```
 
-The steps are a [LangGraph](https://github.com/langchain-ai/langgraph) graph. The model suggests a plan and code cleans it: unknown agents are dropped, the writer comes last, and the analyst is left out when there is no number. Jobs run one at a time in the background, so you can close the page.
+The steps are a [LangGraph](https://github.com/langchain-ai/langgraph) graph. The model suggests a plan and code cleans it: unknown agents are dropped, the writer comes last, and the analyst is left out when there is neither a number nor a document. Jobs run one at a time in the background, so you can close the page.
 
 ### Does the right agent get the work?
 
-[evaluation/requests.json](evaluation/requests.json) holds 24 requests in Turkish and English, each with the agent that should do it. One round with Gemma 4 12B and one document in the library:
+[evaluation/requests.json](evaluation/requests.json) holds 100 requests in Turkish and English, each with the agents that should do it. 12 of them need two or three agents, and 18 should be answered by the coordinator alone. One round with Gemma 4 12B and the three [documents](evaluation/documents) of the next section in the library:
 
-| Result | One round of 24 |
-| :--- | :--- |
-| Exactly the right agent | 23 / 24 |
-| Right agent included | 24 / 24 |
-| Average time on a CPU | 10.8 s |
+| Result | 63 requests used to improve the prompt | 37 requests held out |
+| :--- | :--- | :--- |
+| Exactly the right agents | 61 / 63 | 36 / 37 |
+| Right agents included | 62 / 63 | 36 / 37 |
 
-An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tuned on these same requests, so expect somewhat lower results on new ones. Run it again, with the model server on this computer, with `python -m agent_crew.evaluate`. A number after it repeats the round, because answers vary a little.
+The held-out requests say more about new ones: nobody looked at which of them failed while the prompt was changed. 36 of 37 can mean anything from 86% to 100%. The same author wrote the requests and the prompt, so real requests can still be harder.
+
+A plan took 0.7 s on an RTX 3080 Ti, and 10.8 s on a CPU with an earlier version. Run it again, with the model server on this computer, with `python -m agent_crew.evaluate`. A number after it repeats the round, because answers vary a little. It lists the requests of the first column and only counts those held out.
+
+### Are the answers complete, and does a crew help?
+
+[evaluation/answers.json](evaluation/answers.json) holds 54 questions in Turkish and English about three made-up [documents](evaluation/documents). The facts that a good answer holds were written by hand, and code looks for them. The same model, Gemma 4 12B on an RTX 3080 Ti, answered them in three ways, one round each:
+
+| Result | The crew | One agent, same search | One agent, all documents in the prompt |
+| :--- | :--- | :--- | :--- |
+| Every expected fact in the answer | 29 / 30 | 30 / 30 | 30 / 30 |
+| Says that the documents do not answer | 8 / 8 | 8 / 8 | 8 / 8 |
+| Right result when a sum or a text is needed too | 16 / 16 | 13 / 16 | 12 / 16 |
+| Average time for a question of the first two rows | 3.2 s | 1.7 s | 1.9 s |
+| Model calls for the same | 4.1 | 2 | 1 |
+
+**On questions about documents the crew is not better than one agent, and it takes twice as long.** It did better on questions that need a sum or the days between two dates, because there code does the arithmetic instead of the model. What else the crew adds is not measured here: tasks, proposals that wait for your yes, meetings and a record of who did what. Putting everything into the prompt works only while the documents are short, as these are.
+
+The numbers are small: 29 of 30 can mean anything from 83% to 99%, and 16 of 16 from 81% to 100%. Answers vary between rounds. The search and the analyst were improved with these questions, so expect lower results on your own files.
+
+The auditor was measured on the crew's answers to the first 30 questions. Code made each number of two or more digits wrong by one, and the auditor noticed 61 of 76. It misses a wrong number that stands somewhere else in the material.
+
+Run it with `python -m agent_crew.evaluate_answers`, and add `one` or `all` for the other two columns. It also saves every answer, because code can find a fact but cannot judge a sentence.
 
 ## Limitations
 
 - Small models write weak text and repeat each other in meetings. Read the results, not only the summary.
 - The crew cannot see news, weather or prices. It searches only your documents and academic papers.
-- The auditor finds a number without a source, but not a wrong sentence without numbers.
+- The auditor finds a number that the material never mentions. It does not notice a number from the material in the wrong place, a wrong single digit outside a date like 2027-02-05, or a wrong sentence without numbers.
 - One person, one computer: there is no login.
 
 ## Repository contents
@@ -136,7 +157,7 @@ An earlier version of the prompt took 0.5 s on an RTX 3080 Ti. The prompt was tu
 | :--- | :--- |
 | `src/agent_crew/` | The application: agents (`crew.py`, `desk.py`), chat and meetings (`chat.py`, `meeting.py`), background work (`jobs.py`, `runs.py`), proposals (`approvals.py`), checks (`checks.py`), storage (`store.py`, `library.py`), the web service (`web.py`, `routes/`) and the page (`static/`, plain JavaScript without a build step). |
 | `tests/` | Pytest tests. They use a stand-in model and need no server. |
-| `evaluation/` | The requests that measure the coordinator. |
+| `evaluation/` | The requests that measure the coordinator, the questions that measure the answers, and the documents for both. |
 | `docs/threat-model.md` | The risks, what is done about each one and the test for it. |
 | `Dockerfile`, `compose.yml` | The image and the single service with its data volume. |
 | `pyproject.toml` | Python package metadata and dependencies. |

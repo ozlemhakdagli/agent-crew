@@ -1,0 +1,764 @@
+[
+ {
+  "question": "When is the feature freeze of Harbor 4.2, and when is the public release?",
+  "language": "en",
+  "facts": [
+   [
+    "5 February",
+    "February 5",
+    "5 Şubat",
+    "2027-02-05"
+   ],
+   [
+    "9 March",
+    "March 9",
+    "9 Mart",
+    "2027-03-09"
+   ]
+  ]
+ },
+ {
+  "question": "What is new in Harbor 4.2, and what was moved to a later version?",
+  "language": "en",
+  "facts": [
+   [
+    "scheduled cop",
+    "scheduling"
+   ],
+   [
+    "restore preview"
+   ],
+   [
+    "dark theme"
+   ],
+   [
+    "shared folder"
+   ]
+  ]
+ },
+ {
+  "question": "Which systems does Harbor 4.2 run on, and how much memory and disk space does it need?",
+  "language": "en",
+  "facts": [
+   [
+    "windows 11"
+   ],
+   [
+    "macos 14"
+   ],
+   [
+    "ubuntu 24.04"
+   ],
+   [
+    "4 GB",
+    "4GB"
+   ],
+   [
+    "600 MB",
+    "600MB"
+   ]
+  ]
+ },
+ {
+  "question": "According to the release plan, what must hold before a release candidate goes public, and who signs it off?",
+  "language": "en",
+  "facts": [
+   [
+    "blocking"
+   ],
+   [
+    "5 open",
+    "5 major",
+    "five",
+    "maximum of 5",
+    "most 5"
+   ],
+   [
+    "restore"
+   ],
+   [
+    "jonas weber"
+   ]
+  ]
+ },
+ {
+  "question": "How many volunteers and companies are in the test group, and how many people answered the form last time?",
+  "language": "en",
+  "facts": [
+   [
+    "60"
+   ],
+   [
+    "14"
+   ],
+   [
+    "38"
+   ]
+  ]
+ },
+ {
+  "question": "What are the three risks in the release plan, and what is the answer to the first one?",
+  "language": "en",
+  "facts": [
+   [
+    "scheduler",
+    "scheduling"
+   ],
+   [
+    "certificate"
+   ],
+   [
+    "translation"
+   ],
+   [
+    "15 minutes",
+    "15 minute"
+   ]
+  ]
+ },
+ {
+  "question": "When would we withdraw the update, and which version do users get then?",
+  "language": "en",
+  "facts": [
+   [
+    "2 percent",
+    "2%",
+    "2 per cent"
+   ],
+   [
+    "48 hours",
+    "48-hour"
+   ],
+   [
+    "4.1.6"
+   ]
+  ]
+ },
+ {
+  "question": "Does our plan say when version 3.9 stops getting security fixes?",
+  "language": "en",
+  "facts": [
+   [
+    "30 June",
+    "June 30",
+    "30 Haziran",
+    "2027-06-30"
+   ]
+  ]
+ },
+ {
+  "question": "From the meeting notes: where is the update server moving, when, and why?",
+  "language": "en",
+  "facts": [
+   [
+    "helsinki"
+   ],
+   [
+    "22 February",
+    "February 22",
+    "22 Şubat",
+    "2027-02-22"
+   ],
+   [
+    "35 percent",
+    "35%",
+    "yüzde 35"
+   ]
+  ]
+ },
+ {
+  "question": "How is the 2027 budget split, and how much is not assigned yet?",
+  "language": "en",
+  "facts": [
+   [
+    "480,000",
+    "480.000"
+   ],
+   [
+    "210,000",
+    "210.000"
+   ],
+   [
+    "95,000",
+    "95.000"
+   ],
+   [
+    "70,000",
+    "70.000"
+   ],
+   [
+    "105,000",
+    "105.000"
+   ]
+  ]
+ },
+ {
+  "question": "What does our support handbook say about remote connections: what is needed first, how long may they last, and how long are the recordings kept?",
+  "language": "en",
+  "facts": [
+   [
+    "written",
+    "yazılı"
+   ],
+   [
+    "45 minutes",
+    "45 minute",
+    "45 dakika"
+   ],
+   [
+    "90 days",
+    "90 gün"
+   ]
+  ]
+ },
+ {
+  "question": "Destek hattı hangi gün ve saatlerde açık?",
+  "language": "tr",
+  "facts": [
+   [
+    "08.30",
+    "08:30",
+    "8.30",
+    "8:30"
+   ],
+   [
+    "18.00",
+    "18:00"
+   ],
+   [
+    "cumartesi"
+   ],
+   [
+    "pazar"
+   ]
+  ]
+ },
+ {
+  "question": "Destek kayıtlarında üç önceliğin ilk cevap süreleri nedir?",
+  "language": "tr",
+  "facts": [
+   [
+    "1 saat",
+    "bir saat"
+   ],
+   [
+    "4 saat",
+    "dört saat"
+   ],
+   [
+    "2 iş gün",
+    "iki iş gün"
+   ]
+  ]
+ },
+ {
+  "question": "Bir kayıt ne zaman geliştirme ekibine aktarılır ve aktarırken neler eklenir?",
+  "language": "tr",
+  "facts": [
+   [
+    "iki deneme",
+    "2 deneme"
+   ],
+   [
+    "günlük dosya"
+   ],
+   [
+    "sürüm"
+   ],
+   [
+    "tekrar etme",
+    "tekrar",
+    "tekrarlama"
+   ]
+  ]
+ },
+ {
+  "question": "Lisans ücretinin iadesi hangi sürelerde ne kadar yapılıyor, ödeme kaç günde geliyor?",
+  "language": "tr",
+  "facts": [
+   [
+    "30 gün"
+   ],
+   [
+    "yarısı",
+    "yarı",
+    "%50",
+    "yüzde 50"
+   ],
+   [
+    "60 gün"
+   ],
+   [
+    "5 iş gün",
+    "beş iş gün"
+   ]
+  ]
+ },
+ {
+  "question": "Memnuniyet hedefimiz kaçtı, son çeyrekte kaç oldu ve en çok neden şikâyet edildi?",
+  "language": "tr",
+  "facts": [
+   [
+    "4,3",
+    "4.3"
+   ],
+   [
+    "4,1",
+    "4.1"
+   ],
+   [
+    "geç",
+    "gecik"
+   ]
+  ]
+ },
+ {
+  "question": "Toplantı notlarına göre yeni web sitesi ne zaman açılıyor, ne eksik ve bunu kim tamamlayacak?",
+  "language": "tr",
+  "facts": [
+   [
+    "1 March",
+    "March 1",
+    "1 Mart",
+    "2027-03-01"
+   ],
+   [
+    "türkçe metin",
+    "türkçe"
+   ],
+   [
+    "emre tunç"
+   ],
+   [
+    "12 February",
+    "February 12",
+    "12 Şubat",
+    "2027-02-12"
+   ]
+  ]
+ },
+ {
+  "question": "Lisans fiyatlarında ne değişiyor, ne aynı kalıyor ve yeni fiyat ne zaman geçerli?",
+  "language": "tr",
+  "facts": [
+   [
+    "49"
+   ],
+   [
+    "36"
+   ],
+   [
+    "39"
+   ],
+   [
+    "1 April",
+    "April 1",
+    "1 Nisan",
+    "2027-04-01"
+   ]
+  ]
+ },
+ {
+  "question": "Forum neden kapatılıyor ve içindeki yazılara ne olacak?",
+  "language": "tr",
+  "facts": [
+   [
+    "9 yeni",
+    "9 mesaj",
+    "dokuz"
+   ],
+   [
+    "arşiv"
+   ]
+  ]
+ },
+ {
+  "question": "Güvenlik testini hangi firma yapacak ve test kaç saat sürecek?",
+  "language": "tr",
+  "facts": [
+   [
+    "kuzey güvenlik"
+   ],
+   [
+    "40 saat"
+   ]
+  ]
+ },
+ {
+  "question": "İmza sertifikası ne zaman bitiyor ve kim yeniliyor?",
+  "language": "tr",
+  "facts": [
+   [
+    "20 March",
+    "March 20",
+    "20 Mart",
+    "2027-03-20"
+   ],
+   [
+    "priya nair"
+   ]
+  ]
+ },
+ {
+  "question": "19 Ocak toplantısına kimler katıldı ve sonraki toplantı ne zaman?",
+  "language": "tr",
+  "facts": [
+   [
+    "mara lindqvist"
+   ],
+   [
+    "jonas weber"
+   ],
+   [
+    "selin aksoy"
+   ],
+   [
+    "priya nair"
+   ],
+   [
+    "emre tunç"
+   ],
+   [
+    "2 February",
+    "February 2",
+    "2 Şubat",
+    "2027-02-02"
+   ]
+  ]
+ },
+ {
+  "question": "What did the meeting decide about working from home?",
+  "language": "en",
+  "facts": [
+   [
+    "two days",
+    "2 days",
+    "iki gün"
+   ]
+  ]
+ },
+ {
+  "question": "Karanlık tema hangi sürümde geliyor, paylaşılan klasörler hangisinde?",
+  "language": "tr",
+  "facts": [
+   [
+    "4.2"
+   ],
+   [
+    "4.3"
+   ]
+  ]
+ },
+ {
+  "question": "What will be published about the backup file format, and who writes it?",
+  "language": "en",
+  "facts": [
+   [
+    "jonas weber"
+   ]
+  ]
+ },
+ {
+  "question": "Deneme grubunda kaç gönüllü var, hatırlatma kaçıncı gün gidiyor?",
+  "language": "tr",
+  "facts": [
+   [
+    "60"
+   ],
+   [
+    "dördüncü",
+    "4. gün",
+    "fourth"
+   ]
+  ]
+ },
+ {
+  "question": "How many ready-made replies do we have and who approves new ones?",
+  "language": "en",
+  "facts": [
+   [
+    "40"
+   ],
+   [
+    "deniz kaya"
+   ]
+  ]
+ },
+ {
+  "question": "Güncelleme hangi durumda geri çekilir ve kim karar verir?",
+  "language": "tr",
+  "facts": [
+   [
+    "yüzde 2",
+    "%2",
+    "2 percent"
+   ],
+   [
+    "mara lindqvist"
+   ]
+  ]
+ },
+ {
+  "question": "When do we get half of the licence fee back, and when nothing at all?",
+  "language": "en",
+  "facts": [
+   [
+    "60"
+   ],
+   [
+    "30"
+   ]
+  ]
+ },
+ {
+  "question": "Harbor kaç GB bellek ve ne kadar disk alanı istiyor?",
+  "language": "tr",
+  "facts": [
+   [
+    "4 GB"
+   ],
+   [
+    "600 MB"
+   ]
+  ]
+ },
+ {
+  "question": "How much does the signing certificate cost, according to our documents?",
+  "language": "en",
+  "facts": []
+ },
+ {
+  "question": "Which programming language is Harbor written in, according to our documents?",
+  "language": "en",
+  "facts": []
+ },
+ {
+  "question": "When will Harbor 4.3 be released, according to the plan?",
+  "language": "en",
+  "facts": []
+ },
+ {
+  "question": "What is the phone number of the support line in our handbook?",
+  "language": "en",
+  "facts": []
+ },
+ {
+  "question": "Belgelere göre öğrenci indirimi yüzde kaç olacak?",
+  "language": "tr",
+  "facts": []
+ },
+ {
+  "question": "Toplantı notlarına göre güvenlik testi hangi tarihte başlayacak?",
+  "language": "tr",
+  "facts": []
+ },
+ {
+  "question": "El kitabına göre destek ekibinin maaşları ne kadar?",
+  "language": "tr",
+  "facts": []
+ },
+ {
+  "question": "Belgelerimize göre Harbor'ı kaç kişi kullanıyor?",
+  "language": "tr",
+  "facts": []
+ },
+ {
+  "question": "Destek bütçesi toplam 2027 bütçesinin yüzde kaçı?",
+  "language": "tr",
+  "facts": [
+   [
+    "19,8",
+    "19.8",
+    "19,79",
+    "19.79"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "What do corporate licences for 25 users cost with the new price, and how much more is that than before?",
+  "language": "en",
+  "facts": [
+   [
+    "975"
+   ],
+   [
+    "75"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "By what percentage does the 2027 budget grow compared with last year?",
+  "language": "en",
+  "facts": [
+   [
+    "15.7",
+    "15.66",
+    "15.67",
+    "15,66"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Kurumsal lisansın fiyatı yüzde kaç artıyor?",
+  "language": "tr",
+  "facts": [
+   [
+    "8,3",
+    "8.3",
+    "8,33",
+    "8.33"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "How many days are there between the feature freeze and the public release?",
+  "language": "en",
+  "facts": [
+   [
+    "32"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Müşterilere 1 Nisan'daki fiyat değişikliğini anlatan kısa bir e-posta yaz; 40 kullanıcılı bir şirketin yeni toplam ücretini de örnek ver.",
+  "language": "tr",
+  "facts": [
+   [
+    "1.560",
+    "1560",
+    "1,560"
+   ],
+   [
+    "39"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Write a short note to the team with the release date and the share of the test group that answered the form last time, in percent.",
+  "language": "en",
+  "facts": [
+   [
+    "9 March",
+    "March 9"
+   ],
+   [
+    "63",
+    "63.3",
+    "63.33"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Sunuculara ve desteğe ayrılan para toplam ne kadar, dağıtılmamış paradan ne kadar fazla?",
+  "language": "tr",
+  "facts": [
+   [
+    "165.000",
+    "165,000",
+    "165000"
+   ],
+   [
+    "60.000",
+    "60,000",
+    "60000"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "How many days after the public release of 4.2 does version 3.9 stop getting security fixes?",
+  "language": "en",
+  "facts": [
+   [
+    "113"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Güncelleme sunucusu taşındıktan kaç gün sonra 4.2 herkese açılıyor?",
+  "language": "tr",
+  "facts": [
+   [
+    "15"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Toplantı notlarının tarihinden bir sonraki toplantıya kaç gün var?",
+  "language": "tr",
+  "facts": [
+   [
+    "14"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Geliştirmeye ayrılan para desteğe ayrılanın kaç katı?",
+  "language": "tr",
+  "facts": [
+   [
+    "2,21",
+    "2.21",
+    "2,2",
+    "2.2"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "What share of the total budget goes to servers, in percent?",
+  "language": "en",
+  "facts": [
+   [
+    "14.58",
+    "14.6",
+    "14,58"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "4 kişilik bir şirket yeni kurumsal fiyatla üç yıl için ne öder?",
+  "language": "tr",
+  "facts": [
+   [
+    "468"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "A customer bought 12 individual licences 45 days ago and wants the money back. How much is refunded in total?",
+  "language": "en",
+  "facts": [
+   [
+    "294"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "How many percent of the 2027 budget is not distributed yet?",
+  "language": "en",
+  "facts": [
+   [
+    "21.88",
+    "21.9",
+    "21.87",
+    "21,88",
+    "21.875"
+   ]
+  ],
+  "steps": true
+ }
+]
