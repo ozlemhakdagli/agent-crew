@@ -29,8 +29,8 @@ class FakeModel:
             "Do the task from the sources": "Damla sulama suyun yüzde 32'sini korudu [1].",
             "Do the task.": "Belgede böyle yazıyor [1].",
             "Write the requested text": "# Duyuru\n\nMetin.",
-            "Break the work into": '[{"title": "Vana seç", "days": 2, "owner": "me"},'
-            ' {"title": "Tara", "days": 3, "owner": "spyglass"}]',
+            "Break the work into": '[{"title": "Vana seç", "due": "", "owner": "me"},'
+            ' {"title": "Tara", "due": "", "owner": "spyglass"}]',
             "Set up the sums": '[{"label": "Toplam", "expression": "3 * 1250.5", "unit": "TL"}]',
             "Check the work against": '{"verdict": "good", "note": ""}',
             "Combine the findings": "Birleşik cevap [1].",
