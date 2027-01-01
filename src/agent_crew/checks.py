@@ -6,14 +6,30 @@ import ast
 import math
 import operator
 import re
+from datetime import date
 
 from .messages import Message
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 DATE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")  # 14.03.2027 is the same day as 2027-03-14
-# Only the months with two digits: single digits are not checked.
-MONTHS = {"october": "10", "ekim": "10", "november": "11", "kasım": "11", "december": "12", "aralık": "12"}
+MONTHS = (
+    "january|ocak",
+    "february|şubat",
+    "march|mart",
+    "april|nisan",
+    "may|mayıs",
+    "june|haziran",
+    "july|temmuz",
+    "august|ağustos",
+    "september|eylül",
+    "october|ekim",
+    "november|kasım",
+    "december|aralık",
+)
+ISO_DATE = re.compile(r"""["']?\b(\d{4}-\d{2}-\d{2})\b["']?""")
 CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\b")  # 08:30 is written 08.30 in Turkish
+TIMES_100 = re.compile(r"\*\s*100(?:\.0+)?(?![\d.])|(?<![\d.])100(?:\.0+)?\s*\*")  # makes a share a percentage
+CALENDAR = "12 24 52 60 365"  # months, hours, weeks, minutes and days: a sum may use them without a source
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 LIST_NUMBER = re.compile(r"(?m)^\s*\d+[.)]\s")
 OPERATORS = {
@@ -38,12 +54,60 @@ def _forms(number: str) -> set[str]:
     return forms
 
 
+def _names_day(evidence: str, iso: str) -> bool:
+    """Whether the day and the month stand together, as in 2027-02-05, 5 February, February 5 or 05.02."""
+    month, day = int(iso[5:7]), int(iso[8:])
+    if not 1 <= month <= 12:
+        return False
+    name = MONTHS[month - 1]
+    forms = rf"{iso}|0?{day}[./]0?{month}|0?{day}(?:st|nd|rd|th)?(?: of)? (?:{name})|(?:{name}) 0?{day}"
+    return bool(re.search(rf"(?<!\d)(?:{forms})(?!\d)", evidence.lower()))
+
+
+def _known(evidence: str) -> set[str]:
+    known = {form for number in NUMBER.findall(evidence) for form in _forms(number)}
+    # Only the months with two digits: single digits are not checked.
+    return known | {
+        str(n) for n, names in enumerate(MONTHS, 1) if n > 9 and re.search(rf"\b(?:{names})", evidence.lower())
+    }
+
+
 def unsupported(text: str, evidence: str) -> list[str]:
     """Numbers in the text that the evidence never mentions. Single digits are too common to mean anything."""
+    made_up = [day for day in ISO_DATE.findall(text) if not _names_day(evidence, day)]
+    for day in made_up:
+        text = text.replace(day, "")
     text, evidence = (CLOCK.sub(r"\1.\2", DATE.sub(r"\1 \2 \3", part)) for part in (text, evidence))
-    known = {form for number in NUMBER.findall(evidence) for form in _forms(number)}
-    known |= {number for month, number in MONTHS.items() if re.search(rf"\b{month}", evidence.lower())}
-    return [number for number in NUMBER.findall(text) if len(number.lstrip("0")) > 1 and not _forms(number) & known]
+    known = _known(evidence)
+    return made_up + [
+        number for number in NUMBER.findall(text) if len(number.lstrip("0")) > 1 and not _forms(number) & known
+    ]
+
+
+def loose_inputs(expression: str, evidence: str) -> list[str]:
+    """The numbers of a sum that nobody gave. 18 percent may be written as 0.18, 0.82 or 1.18."""
+    known = _known(evidence)
+
+    def without_percentage(match: re.Match) -> str:
+        number = float(match[0])
+        given = number < 1 and not unsupported(f"{number * 100:g}", evidence)
+        return "" if given or _forms(f"{abs(1 - number) * 100:g}") & known else match[0]
+
+    if "/" in expression:
+        expression = TIMES_100.sub("", expression)
+    expression = re.sub(r"(?<![\d.])[01]?\.\d+(?![\d.])", without_percentage, expression)
+    return unsupported(expression, f"{evidence}\n{CALENDAR}")
+
+
+def plain_thousands(expression: str, text: str, language: str) -> str:
+    """1.850 copied as it stands from a Turkish text is 1850: a decimal there would have a comma."""
+
+    def plain(match: re.Match) -> str:
+        number = match[0]
+        copied = language == "tr" and re.search(rf"(?<![\d.,]){re.escape(number)}(?!\.?\d)", text)
+        return number.replace(".", "") if copied or number.count(".") > 1 else number
+
+    return re.sub(r"(?<![\d.])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])", plain, expression)
 
 
 def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Message]:
@@ -61,13 +125,18 @@ def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Me
 
 
 def calculate(expression: str) -> float:
-    """Only numbers, + - * / and brackets. Anything else is a ValueError."""
+    """Only numbers, + - * / and brackets; one date minus another gives days. Anything else is a ValueError."""
 
-    def value(node: ast.AST) -> float:
+    def value(node: ast.AST) -> float | date:
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
             return node.value
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return date.fromisoformat(node.value)
         if isinstance(node, ast.BinOp) and type(node.op) in OPERATORS:
-            return OPERATORS[type(node.op)](value(node.left), value(node.right))
+            left, right = value(node.left), value(node.right)
+            if isinstance(node.op, ast.Sub) and isinstance(left, date) and isinstance(right, date):
+                return (left - right).days
+            return OPERATORS[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and type(node.op) in OPERATORS:
             return OPERATORS[type(node.op)](value(node.operand))
         raise ValueError("not a sum")
@@ -75,9 +144,12 @@ def calculate(expression: str) -> float:
     if len(expression) > 300:
         raise ValueError("too long")
     try:
-        return value(ast.parse(expression.strip(), mode="eval").body)
-    except (SyntaxError, ZeroDivisionError, OverflowError, RecursionError, MemoryError) as error:
+        result = value(ast.parse(ISO_DATE.sub(r'"\1"', expression.strip()), mode="eval").body)
+    except (SyntaxError, TypeError, ZeroDivisionError, OverflowError, RecursionError, MemoryError) as error:
         raise ValueError("not a sum") from error
+    if isinstance(result, date):
+        raise ValueError("not a sum")
+    return result
 
 
 def show_number(value: float, language: str) -> str:

@@ -27,11 +27,12 @@ PLAN = (
 )
 USES = {
     "spyglass": "finds academic papers and evidence on a topic; not for news or current events",
-    "logbook": "answers from the user's own uploaded documents, notes and earlier decisions",
+    "logbook": "answers from the user's own uploaded documents, notes and earlier decisions, also with the amounts, "
+    "budgets and dates they state",
     "quill": "writes a text: e-mail, report, summary, announcement",
     "almanac": "turns a goal into tasks with dates",
-    "divider": "does arithmetic with numbers that the request itself gives; logbook looks up an amount or budget that "
-    "a document states",
+    "divider": "works out a result that is written nowhere yet: a sum, a difference, a percentage, the days between "
+    "two dates. It finds the numbers in the request or in the documents by itself.",
 }
 REVIEW = (
     "Check the work against the request. Answer only with a JSON object: "
@@ -71,8 +72,8 @@ class State(TypedDict, total=False):
 def plan_steps(desk: Desk, material: str) -> list[dict]:
     """The coordinator's plan, cleaned by code: known, active agents only and each at most once."""
     available = active(desk.store, WORKERS)
-    if not re.search(r"\d", material) and "divider" in available:
-        available.remove("divider")  # nothing to calculate without a number
+    if "divider" in available and not re.search(r"\d", material) and not desk.document_names():
+        available.remove("divider")  # no number in the request and no document to find one in
     crew = "\n".join(f"- {agent}: {USES[agent]}" for agent in available)
     if "logbook" in available and (names := desk.document_names()):
         crew += f"\nDocuments that logbook can read: {names}. Give it every question they may answer, but "

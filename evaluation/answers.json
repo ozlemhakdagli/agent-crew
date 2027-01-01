@@ -671,5 +671,94 @@
    ]
   ],
   "steps": true
+ },
+ {
+  "question": "How many days after the public release of 4.2 does version 3.9 stop getting security fixes?",
+  "language": "en",
+  "facts": [
+   [
+    "113"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Güncelleme sunucusu taşındıktan kaç gün sonra 4.2 herkese açılıyor?",
+  "language": "tr",
+  "facts": [
+   [
+    "15"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Toplantı notlarının tarihinden bir sonraki toplantıya kaç gün var?",
+  "language": "tr",
+  "facts": [
+   [
+    "14"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "Geliştirmeye ayrılan para desteğe ayrılanın kaç katı?",
+  "language": "tr",
+  "facts": [
+   [
+    "2,21",
+    "2.21",
+    "2,2",
+    "2.2"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "What share of the total budget goes to servers, in percent?",
+  "language": "en",
+  "facts": [
+   [
+    "14.58",
+    "14.6",
+    "14,58"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "4 kişilik bir şirket yeni kurumsal fiyatla üç yıl için ne öder?",
+  "language": "tr",
+  "facts": [
+   [
+    "468"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "A customer bought 12 individual licences 45 days ago and wants the money back. How much is refunded in total?",
+  "language": "en",
+  "facts": [
+   [
+    "294"
+   ]
+  ],
+  "steps": true
+ },
+ {
+  "question": "How many percent of the 2027 budget is not distributed yet?",
+  "language": "en",
+  "facts": [
+   [
+    "21.88",
+    "21.9",
+    "21.87",
+    "21,88",
+    "21.875"
+   ]
+  ],
+  "steps": true
  }
 ]

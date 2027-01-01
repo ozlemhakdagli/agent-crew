@@ -84,7 +84,7 @@ def test_changed_numbers_are_counted_without_source_and_list_numbers():
 def test_every_expected_fact_is_really_in_the_documents():
     text = "\n".join(path.read_text(encoding="utf-8") for path in (FOLDER / "documents").glob("*.md"))
     cases = json.loads((FOLDER / "answers.json").read_text(encoding="utf-8"))
-    assert len(cases) == 46
+    assert len(cases) == 54
     assert sum(not case["facts"] for case in cases) == 8
     absent = [fact for case in cases if not case.get("steps") for fact in case["facts"] if not contains(text, fact)]
     assert absent == []

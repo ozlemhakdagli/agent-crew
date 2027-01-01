@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .checks import audit, calculate, show_number, unsupported
+from .checks import TIMES_100, audit, calculate, loose_inputs, plain_thousands, show_number
 from .crew import CREW, WORKERS, active, find_agent, settings_of
 from .library import Library
 from .llm import ChatModel, ServiceUnavailable, UnusableAnswer, parse_objects
@@ -144,7 +144,8 @@ class Desk:
         The model therefore names the search words in both. The request itself is only the way out when they find
         nothing: its everyday words ("write", "the", "to") would pull in any document in the same language.
         """
-        if not self._tools.library.items():
+        names = [item["name"] for item in self._tools.library.items()]
+        if not names:
             return []
         if request not in self._search_words:  # work that is sent back asks for the same again
             ask = (
@@ -152,7 +153,9 @@ class Desk:
                 "telling words in Turkish and the same words in English, on one line. Answer only with the words."
             )
             try:
-                self._search_words[request] = self.ask("logbook", ask, f"Request: {request}")[:300]
+                found = self.ask("logbook", ask, f"Request: {request}")[:300]
+                named = [name for name in names if name.lower() in request.lower()]  # the coordinator knows the names
+                self._search_words[request] = " ".join([found, *named])
             except UnusableAnswer:
                 self._search_words[request] = ""
         search = self._tools.library.search
@@ -205,29 +208,47 @@ class Desk:
         return Outcome("\n".join([intro, *lines]), tasks)
 
     def _calculate(self, task: str, before: str) -> Outcome:
-        ask = (
-            "Set up the sums, do not work them out. Answer only with a JSON list of objects: "
-            '[{"label": "rent for 3 months", "expression": "3 * 1250", "unit": "TL"}]. In "expression" use only '
-            "numbers with a decimal point, + - * / and brackets. Write a percentage as a fraction: 20% is 0.20."
-        )
-        lines = []
-        for item in parse_objects(self.ask("divider", ask, self._material(task, before)))[:8]:
-            expression = str(item.get("expression") or "")
-            try:
-                if not re.search(r"\d\)*\s*[-+*/]", expression):
-                    continue  # a lone number is not a sum
-                result = show_number(calculate(expression), self.language)
-            except ValueError:
-                continue
-            unit = str(item.get("unit") or "").strip()
-            lines.append(f"- {item.get('label') or ''}: {expression} = **{result}**{' ' + unit if unit else ''}")
-            # A result is only as good as its inputs: made-up amounts stay unsupported and the audit names them.
-            inputs = re.sub(r"(?<![\d.])0?\.\d+", lambda share: show_number(float(share[0]) * 100, "en"), expression)
-            if not unsupported(inputs, self.evidence()):
-                self.support(f"{expression} {result}")
+        """The documents are read only when the request and the others' findings do not give every number."""
+        lines, supported = self._sums(task, before)
+        if not supported and (sources := self.known(f"{self.request}\n{task}", 4)):
+            lines = self._sums(task, before, sources)[0]  # never the first try: its numbers were made up
+            if not lines:  # the answer may simply be written there
+                return self._search_own(task, before)
         if not lines:
             return Outcome(self.words("Verilen bilgilerle bir hesap kuramadım.", "I could not set up a sum from this."))
         return Outcome("\n".join(lines))
+
+    def _sums(self, task: str, before: str, sources: str = "") -> tuple[list[str], bool]:
+        """The sums with their results, and whether all their inputs are known."""
+        ask = (
+            "Set up the sums, do not work them out. Answer only with a JSON list of objects: "
+            '[{"label": "rent for 3 months", "expression": "3 * 1250", "unit": "TL"}]. In "expression" use only '
+            "numbers with a decimal point, + - * / and brackets. Write a percentage as a fraction: 20% is 0.20. When "
+            "the answer itself is a percentage, multiply by 100. For the days between two dates subtract them, the "
+            'later one first: "2026-12-24 - 2026-11-30". Never guess a number: answer [] when one is missing. '
+            f"Today is {date.today()}."
+        )
+        lines, supported = [], True
+        for item in parse_objects(self.ask("divider", ask, self._material(task, before, sources)))[:8]:
+            expression = plain_thousands(str(item.get("expression") or ""), self.evidence(), self.language)
+            try:
+                if not re.search(r"\d\)*\s*[-+*/]", expression):
+                    continue  # a lone number is not a sum
+                value = calculate(expression)
+            except ValueError:
+                continue
+            unit = str(item.get("unit") or "").strip()
+            share = "/" in expression and abs(value) <= 1 and not TIMES_100.search(expression)
+            if share and re.match("%|percent|yüzde", unit.lower()):
+                expression, value = f"({expression}) * 100", value * 100  # the model left it as a fraction
+            result = show_number(value, self.language)
+            lines.append(f"- {item.get('label') or ''}: {expression} = **{result}**{' ' + unit if unit else ''}")
+            # A result is only as good as its inputs: made-up amounts stay unsupported and the audit names them.
+            if loose_inputs(expression, self.evidence()):
+                supported = False
+            else:
+                self.support(f"{expression} {result}")
+        return lines, supported and bool(lines)
 
     def document_names(self) -> str:
         """The newest documents by name, so that the coordinator knows what can be looked up."""
