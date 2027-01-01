@@ -37,7 +37,8 @@ USES = {
 REVIEW = (
     "Check the work against the request. Answer only with a JSON object: "
     '{"verdict": "good", "note": ""}. Use the verdict "redo" only when something important is missing or wrong, and '
-    "say in the note, in one or two sentences, what to fix."
+    "say in the note, in one or two sentences, what to fix. The user sees the titles and links of the sources below "
+    "the work, so never ask for them."
 )
 COMBINE = (
     "Combine the findings into one short answer to the request. Do not name who found what and do not "
