@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import date, timedelta
 
-from .approvals import waiting
+from .approvals import waiting, with_origin
 from .crew import CREW, as_dict, settings_of
 from .store import Store
 
@@ -63,7 +63,7 @@ def today(store: Store) -> dict:
     focus = store.find("focus", day)
     return {
         "tasks": [task for task in tasks if task["state"] != "done"],
-        "waiting": waiting(store),
+        "waiting": with_origin(store, waiting(store)),
         "focus": focus and focus["items"],
         "meeting": next((meeting for meeting in meeting_rows(store) if meeting["summary"]), None),
         "steps": sum(len(run["steps"]) for run in runs_of(store, day)),

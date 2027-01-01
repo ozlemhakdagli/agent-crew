@@ -10,8 +10,7 @@ DRAFT = "# Not\n\nİncelemeler hataların yüzde 60'ını buldu [2]."
 
 
 def proposals(page):
-    """In the order in which they were made."""
-    return list(reversed(page.call("GET", "/approvals")))
+    return page.call("GET", "/approvals")
 
 
 def draft(page, text, *before):
@@ -63,3 +62,51 @@ def test_what_a_task_proposes_is_checked_too(page):
     page.call("POST", f"/tasks/{task['id']}/run", 202, language="tr")
     page.wait()
     assert "4711" in proposals(page)[0]["warnings"][0]["tr"]
+
+
+def old_proposal(page):
+    """As 0.4.0 kept it, from a run that is gone."""
+    fields = {"kind": "task", "agent": "almanac", "title": "Eski öneri", "due": "", "owner": "me"}
+    return page.app.state.services.store.add("approval", state="waiting", run="gone", **fields)["id"]
+
+
+def test_a_proposal_says_which_chat_it_comes_from(page):
+    chat = page.chat("Etkinliği planla", ("almanac", "Planla"))
+    origin = {"kind": "chat", "id": chat["id"], "title": "Etkinliği planla"}
+    assert [item["origin"] for item in proposals(page)] == [origin, origin]
+    assert page.call("GET", "/today")["waiting"][0]["origin"] == origin
+
+
+def test_a_proposal_says_which_meeting_or_task_it_comes_from(page):
+    meeting = page.call("POST", "/meetings", 202, topic="Su", members=["spyglass", "lens"], language="tr")["meeting"]
+    page.wait()
+    task = page.call("POST", "/tasks", 201, title="Duyuru yaz", owner="quill")["id"]
+    page.call("POST", f"/tasks/{task}/run", 202, language="tr")
+    page.wait()
+    assert [item["origin"] for item in proposals(page)] == [
+        {"kind": "task", "id": task, "title": "Duyuru yaz"},
+        {"kind": "meeting", "id": meeting, "title": "Su"},
+    ]
+
+
+def test_the_latest_work_comes_first_but_a_plan_keeps_its_order(page):
+    page.chat("Duyuru yaz", ("quill", "Yaz"))
+    page.chat("Etkinliği planla", ("almanac", "Planla"))
+    for shown in (proposals(page), page.call("GET", "/today")["waiting"]):
+        assert [item["title"] for item in shown] == ["Vana seç", "Tara", "Duyuru"]
+
+
+def test_a_proposal_outlives_its_chat(page):
+    chat = page.chat("Etkinliği planla", ("almanac", "Planla"))["id"]
+    page.call("DELETE", f"/chats/{chat}", 204)
+    first = proposals(page)[0]
+    assert first["origin"] is None
+    page.call("POST", f"/approvals/{first['id']}", accept=True)
+    assert [task["title"] for task in page.call("GET", "/tasks")] == [first["title"]]
+
+
+def test_a_proposal_from_an_older_version_still_works(page):
+    item = old_proposal(page)
+    assert proposals(page)[0]["origin"] is None
+    page.call("POST", f"/approvals/{item}", accept=True)
+    assert [task["title"] for task in page.call("GET", "/tasks")] == ["Eski öneri"]

@@ -26,6 +26,7 @@ function reply(message, again, approvals, runs) {
     );
   const run = runs.find((item) => item.id === message.run);
   const waiting = message.approvals.map((id) => approvals.find((item) => item.id === id)).filter(Boolean);
+  const shownAbove = { warnings: [], sources: [] }; // the answer itself lists them
   return el(
     "article",
     { className: "reply" },
@@ -45,7 +46,7 @@ function reply(message, again, approvals, runs) {
         ? el("p", {}, el("span", { className: "chip chip-ok" }, icon("seal"), t("checked")))
         : null,
       sources(message.sources),
-      ...waiting.map((item) => approval(item, again)),
+      ...waiting.map((item) => approval({ ...item, ...shownAbove }, again)),
       run &&
         el(
           "details",

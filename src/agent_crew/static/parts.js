@@ -95,8 +95,22 @@ export function ownerSelect(value, label = t("ownerField")) {
 export const field = (key, input) => el("label", { className: "field small" }, t(key), input);
 
 const KINDS = { task: "kindTask", document: "kindDocument", decision: "kindDecision" };
+const ORIGINS = {
+  chat: ["fromChat", (id) => `#chat/${id}`],
+  meeting: ["fromMeeting", (id) => `#meetings/${id}`],
+  task: ["fromTask", () => "#tasks"],
+};
 
-/** A proposal with yes and no. `done` runs after the answer. */
+/** A link to where a proposal comes from, unless that was deleted or is the page we are on. */
+function cameFrom(origin) {
+  if (!origin) return null;
+  const [key, address] = ORIGINS[origin.kind];
+  const href = address(origin.id);
+  if (href === location.hash) return null;
+  return el("a", { href, className: "came-from small", textContent: t(key, { title: origin.title }) });
+}
+
+/** A proposal with what the user needs for a yes or no. `done` runs after the answer. */
 export function approval(item, done) {
   const question = item.kind === "decision";
   const box = el("div", { className: "card" });
@@ -130,6 +144,7 @@ export function approval(item, done) {
               textContent: `${t(KINDS[item.kind])} · ${t("suggestedBy", { name: nameOf(item.agent) })}`,
             }),
             editing ? null : el("strong", { textContent: item.title }),
+            cameFrom(item.origin),
           ),
         ),
         editing && field("titleField", title),
@@ -148,6 +163,8 @@ export function approval(item, done) {
         !editing &&
           item.kind === "document" &&
           el("details", { className: "small" }, el("summary", { textContent: t("textField") }), rich(item.text)),
+        item.state === "waiting" && warnings(item.warnings),
+        sources(item.sources),
         item.state === "waiting"
           ? el(
               "div",

@@ -12,7 +12,7 @@ SOON = str(TODAY + timedelta(days=10))
 def plan(page, *tasks, request="Sürümü görevlere böl"):
     page.model.answers["Break the work into"] = json.dumps({"deadline": SOON, "tasks": tasks})
     page.chat(request, ("almanac", "Planla"))
-    return list(reversed(page.call("GET", "/approvals")))
+    return page.call("GET", "/approvals")
 
 
 def instructions(page, key):

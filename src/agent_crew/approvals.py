@@ -9,8 +9,27 @@ from .messages import AppError, Message
 from .store import Store
 
 
+def everything(store: Store) -> list[dict]:
+    """The latest work first, but what one run proposed in its own order, like the steps of a plan."""
+    oldest_first = store.all("approval")[::-1]
+    began: dict[str, str] = {}
+    for item in oldest_first:
+        began.setdefault(item["run"], item["created"])
+    return sorted(oldest_first, key=lambda item: began[item["run"]], reverse=True)
+
+
 def waiting(store: Store) -> list[dict]:
-    return [item for item in store.all("approval") if item["state"] == "waiting"]
+    return [item for item in everything(store) if item["state"] == "waiting"]
+
+
+def with_origin(store: Store, items: list[dict]) -> list[dict]:
+    """The proposals with the chat, meeting or task they come from, or None once that was deleted."""
+    runs = {run_id: store.find("run", run_id) for run_id in {item["run"] for item in items}}
+
+    def origin(run: dict | None) -> dict | None:
+        return run and {"kind": run["kind"], "id": run["subject"], "title": run["title"]}
+
+    return [{**item, "origin": origin(runs[item["run"]])} for item in items]
 
 
 def propose(store: Store, run_id: str, proposals: list[dict]) -> list[str]:
