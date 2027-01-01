@@ -56,6 +56,15 @@ def test_what_a_meeting_proposes_is_checked_too(page):
     assert sending["warnings"] == [] and sending["language"] == "en"
 
 
+def test_a_meeting_does_not_ask_about_what_it_proposes_anyway(page):
+    page.model.answers["Give out the work"] = '[{"agent": "quill", "task": "Duyuru yaz", "why": "gerek var"}]'
+    page.call("POST", "/meetings", 202, topic="Duyuru", members=["quill", "lens"], language="tr")
+    page.wait()
+    questions, summary = (page.model.asked(key)[0] for key in ("Name at most 2 decisions", "Close the meeting"))
+    assert "# Duyuru" in summary and "# Duyuru" not in questions
+    assert "En zayıf nokta ölçüm." in questions and "En zayıf nokta ölçüm." in summary
+
+
 def test_what_a_task_proposes_is_checked_too(page):
     page.model.answers["Write the requested text"] = "# Duyuru\n\n4711 kişi katıldı."
     task = page.call("POST", "/tasks", 201, title="Duyuru yaz", owner="quill")
