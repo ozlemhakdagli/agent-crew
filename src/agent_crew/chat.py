@@ -109,7 +109,8 @@ def _work(state: State, runtime: Runtime[Context]) -> State:
     done, outcomes, note = list(state["done"]), list(state["outcomes"]), state["note"]
     if note:
         step, first = done.pop(), outcomes.pop()
-        extra = f"\n\nYour first version:\n{first.text}\n\nWhat the critic wants fixed: {note}"
+        extra = f"\n\nYour first version:\n{first.text}\n\nWhat the critic wants fixed: {note}\n"
+        extra += "Add no claim that is not in the material: a short text is better than a made-up one."
     else:
         step, extra = state["steps"][len(done)], ""
     before = f"{runtime.context.talk}{_findings(desk, done)}{extra}".strip()
