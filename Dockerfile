@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 RUN useradd --uid 10001 --create-home app && mkdir -p /app/data && chown app /app/data
 WORKDIR /app
