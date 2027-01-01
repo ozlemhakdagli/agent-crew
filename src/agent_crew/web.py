@@ -34,7 +34,7 @@ for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("image/s
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     yield
-    await run_in_threadpool(app.state.services.runner.close)
+    await run_in_threadpool(app.state.services.close)
 
 
 async def _show_error(request: Request, error: AppError) -> JSONResponse:

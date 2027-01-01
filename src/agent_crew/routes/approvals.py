@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from ..approvals import decide
+from ..approvals import decide, everything, with_origin
 from .common import App, Due, Owner, text_of
 
 router = APIRouter(prefix="/approvals")
@@ -19,7 +19,7 @@ class Decision(BaseModel):
 
 @router.get("")
 def approvals(app: App):
-    return app.store.all("approval")
+    return with_origin(app.store, everything(app.store))
 
 
 @router.post("/{approval_id}")

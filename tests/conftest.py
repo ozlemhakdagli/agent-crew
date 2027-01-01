@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from agent_crew.settings import Settings
 from agent_crew.sources import Source
+from agent_crew.store import Store
 from agent_crew.web import create_app
 
 PAPER = Source("https://example.org/a", "Drip irrigation", 2024, "Drip irrigation saved 32 percent of the water.")
@@ -29,8 +30,8 @@ class FakeModel:
             "Do the task from the sources": "Damla sulama suyun yüzde 32'sini korudu [1].",
             "Do the task.": "Belgede böyle yazıyor [1].",
             "Write the requested text": "# Duyuru\n\nMetin.",
-            "Break the work into": '[{"title": "Vana seç", "days": 2, "owner": "me"},'
-            ' {"title": "Tara", "days": 3, "owner": "spyglass"}]',
+            "Break the work into": '[{"title": "Vana seç", "due": "", "owner": "me"},'
+            ' {"title": "Tara", "due": "", "owner": "spyglass"}]',
             "Set up the sums": '[{"label": "Toplam", "expression": "3 * 1250.5", "unit": "TL"}]',
             "Check the work against": '{"verdict": "good", "note": ""}',
             "Combine the findings": "Birleşik cevap [1].",
@@ -94,4 +95,11 @@ def page(tmp_path):
     page = Page(tmp_path)
     yield page
     page.model.gate.set()
-    page.app.state.services.runner.close()
+    page.app.state.services.close()
+
+
+@pytest.fixture
+def store(tmp_path):
+    store = Store(tmp_path / "crew.db")
+    yield store
+    store.close()

@@ -3,7 +3,6 @@
 import pytest
 
 from agent_crew.runs import Hub, Runner
-from agent_crew.store import Store
 
 EMPTY = {"chats": 0, "meetings": 0, "tasks": 0, "documents": 0, "memory": 0}
 
@@ -89,18 +88,16 @@ def test_deleting_one_item_deletes_its_history(page, kind):
     assert [run["subject"] for run in page.call("GET", "/runs")] == [kept]
 
 
-def test_old_items_do_not_disappear_from_the_lists(tmp_path):
-    store = Store(tmp_path / "crew.db")
+def test_old_items_do_not_disappear_from_the_lists(store):
     for number in range(501):
         store.add("task", title=str(number))
     assert len(store.all("task")) == 501 and len(store.all("task", 20)) == 20
 
 
-def test_a_job_is_released_even_when_its_error_cannot_be_kept(tmp_path):
+def test_a_job_is_released_even_when_its_error_cannot_be_kept(store):
     def broken(*_):
         raise RuntimeError("x")
 
-    store = Store(tmp_path / "crew.db")
     runner = Runner(store, Hub())
     runner.start("chat", "a", "t", broken, broken)
     runner.close()

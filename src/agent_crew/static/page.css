@@ -50,6 +50,7 @@
 .hello .row { justify-content: center; max-width: 640px; }
 .steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .steps li { display: flex; align-items: center; gap: 9px; }
+.came-from { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sources li { overflow-wrap: anywhere; }
 .sources { margin: 6px 0 0; padding-left: 20px; }
 

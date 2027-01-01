@@ -17,13 +17,15 @@ from .llm import ServiceUnavailable, UnusableAnswer, parse_objects
 from .messages import Message
 
 MAX_STEPS = 3
+TALK_MESSAGES, TALK_CHARS = 6, 4500  # what the crew sees of the chat so far
 PLAN = (
     "Decide who should handle the request. The agents:\n%s\n"
     "Answer only with a JSON list of at most 3 objects in working order: "
     '[{"agent": "short name", "task": "what exactly to do"}]. Use as few agents as possible, usually one. '
     "Answer [] when you can reply yourself: greetings, opinions, questions about this crew or about who you are. "
-    "You see the user's task list yourself, so also answer [] when they ask what they have to do, what is due or what "
-    "is late. Also answer [] for news, weather, prices and other current facts: nobody in the crew can look up those."
+    "You see the user's task list yourself, so also answer [] when they ask what they have to do, what is planned, "
+    "what is due or what is late. Also answer [] for news, weather, prices and other current facts: nobody in the crew "
+    "can look up those."
 )
 USES = {
     "spyglass": "finds academic papers and evidence on a topic; not for news or current events",
@@ -107,7 +109,8 @@ def _work(state: State, runtime: Runtime[Context]) -> State:
     done, outcomes, note = list(state["done"]), list(state["outcomes"]), state["note"]
     if note:
         step, first = done.pop(), outcomes.pop()
-        extra = f"\n\nYour first version:\n{first.text}\n\nWhat the critic wants fixed: {note}"
+        extra = f"\n\nYour first version:\n{first.text}\n\nWhat the critic wants fixed: {note}\n"
+        extra += "Add no claim that is not in the material: a short text is better than a made-up one."
     else:
         step, extra = state["steps"][len(done)], ""
     before = f"{runtime.context.talk}{_findings(desk, done)}{extra}".strip()
@@ -168,8 +171,19 @@ def _build_graph():
 GRAPH = _build_graph()
 
 
+def _talk(desk: Desk, history: list[dict]) -> str:
+    """The latest messages, the newest in full: "turn this into a report" means the whole answer before it."""
+    lines, room = [], TALK_CHARS
+    for message in reversed(history[-TALK_MESSAGES:]):
+        if room > 0:
+            who, text = ("User", message["text"]) if message["role"] == "user" else ("Crew", desk.recall(message))
+            lines.append(f"{who}: {text[:room]}")
+            room -= len(text)
+    return "\n".join(reversed(lines))
+
+
 def answer(desk: Desk, history: list[dict]) -> dict:
-    talk = "\n".join(f"{'User' if m['role'] == 'user' else 'Crew'}: {m['text'][:600]}" for m in history[-6:])
+    talk = _talk(desk, history)
     talk = f"Conversation so far:\n<data>{talk}</data>\n\n" if talk else ""
     for message in history:
         if message["role"] == "user":
@@ -186,7 +200,7 @@ def answer(desk: Desk, history: list[dict]) -> dict:
         "text": state["answer"],
         "agents": [item["agent"] for item in done] or ["compass"],
         "work": done,
-        "sources": desk.source_list(),
+        "sources": desk.source_list(state["answer"]),
         "warnings": warnings,
-        "approvals": propose(desk.store, desk.run.id, proposals),
+        "approvals": propose(desk.store, desk.run.id, desk.checked(proposals, warnings)),
     }

@@ -30,8 +30,10 @@ ASSIGN = (
     '[{"agent": "short name", "task": "what exactly to do now", "why": "one short reason"}].'
 )
 DECIDE = (
-    "Name at most 2 decisions that only the user can take: money, people, dates, sending something out. Answer only "
-    "with a JSON list of short yes-or-no questions. Answer [] when there is none."
+    "Name at most 2 decisions that the discussion left to the user: money, people, dates, sending something out. Write "
+    'each one as a yes-or-no question that names the choice itself, such as "Should we move the release to March 16?", '
+    "and never ask whether something is done. Answer only with a JSON list of strings. Answer [] when nothing was left "
+    "open."
 )
 CLOSE = "Close the meeting. Summarise in 3 to 5 short bullet points: what was found, what was done, what is still open."
 
@@ -70,7 +72,7 @@ class Meeting:
         self._discuss(plan)
         jobs = self._assign(plan)
         results, proposals = self._do(jobs)
-        self._close(f"{plan}\n\n{self._discussion()}\n\nResults:\n<data>{results}</data>", proposals)
+        self._close(f"{plan}\n\n{self._discussion()}", results, proposals)
 
     def _discussion(self) -> str:
         return f"Discussion:\n<data>{self._said()}</data>"
@@ -127,25 +129,23 @@ class Meeting:
             outcome = desk.work(job["agent"], job["task"], f"Meeting:\n{self._said()}\n\n{results}")
             job |= {"result": outcome.text, "warnings": desk.audit(outcome.text, outcome.cites)}
             results += f"{CREW[job['agent']].name[desk.language]}: {outcome.text}\n\n"
-            proposals += outcome.proposals
+            proposals += desk.checked(outcome.proposals, job["warnings"])
             self._set(jobs=jobs, sources=desk.source_list())
         return results, proposals
 
-    def _close(self, record: str, proposals: list[dict]) -> None:
+    def _close(self, talk: str, results: str, proposals: list[dict]) -> None:
         desk = self._desk
         self._set(stage="closing")
         with desk.run.step("compass", desk.words("Toplantıyı kapatıyor", "Closing the meeting")):
-            questions = parse_strings(desk.ask("compass", DECIDE, record))[:2]
-            summary = desk.ask("compass", CLOSE, record)
+            # Without the results: their drafts and tasks have cards of their own, and the model would ask about them.
+            questions = parse_strings(desk.ask("compass", DECIDE, talk))[:2]
+            summary = desk.ask("compass", CLOSE, f"{talk}\n\nResults:\n<data>{results}</data>")
         points = [line for line in summary.splitlines() if re.match(r"\s*([-*•]|\d+[.)])\s", line)]
-        decisions = [
-            {"kind": "decision", "agent": "compass", "title": question[:300], "language": desk.language}
-            for question in questions
-        ]
+        decisions = [{"kind": "decision", "agent": "compass", "title": question[:300]} for question in questions]
         summary = "\n".join(points) if len(points) > 1 else summary
         self._set(
             summary=summary,
             warnings=desk.audit(summary, cites=False),
-            approvals=propose(desk.store, desk.run.id, [*proposals, *decisions]),
+            approvals=propose(desk.store, desk.run.id, [*proposals, *desk.checked(decisions, [])]),
             state="done",
         )

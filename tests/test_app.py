@@ -1,18 +1,15 @@
 import json
 import re
+import sqlite3
 from io import BytesIO
 
 import pytest
-from conftest import FakeModel
+from conftest import Page
 from docx import Document
-from fastapi.testclient import TestClient
 from langsmith.utils import get_env_var, tracing_is_enabled
 
 from agent_crew.crew import CREW, find_agent
 from agent_crew.export import minutes_file
-from agent_crew.settings import Settings
-from agent_crew.store import Store
-from agent_crew.web import create_app
 
 
 def test_coordinator_answers_small_talk_alone(page):
@@ -130,6 +127,13 @@ def test_a_meeting_goes_through_all_stages(page):
     assert "Değerlendirici: En zayıf nokta ölçüm." in text and "Drip irrigation" in text
 
 
+def test_the_minutes_name_a_document_of_the_user_without_an_address(page):
+    page.client.post("/api/library?name=plan.txt", content=b"Sulama belgesi.")
+    meeting = hold_meeting(page, topic="Sulama belgesi", members=["logbook", "lens"])
+    minutes = page.call("GET", f"/meetings/{meeting['id']}/docx").content
+    assert "[1] plan.txt." in [paragraph.text for paragraph in Document(BytesIO(minutes)).paragraphs]
+
+
 def test_a_decision_is_remembered_and_reaches_the_next_meeting(page):
     hold_meeting(page, topic="Su")
     item = page.call("GET", "/approvals")[0]
@@ -204,16 +208,22 @@ def test_crew_shows_the_work_of_the_week(page):
     page.call("PUT", "/crew/ghost", 404, active=True, note="")
 
 
-def test_work_cut_by_a_restart_says_so(tmp_path):
-    store = Store(tmp_path / "crew.db")
+def test_the_end_of_the_app_closes_the_database(page):
+    with page.client:  # the app begins and ends as it does under the server
+        page.chat("Selam")
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        page.app.state.services.store.all("chat")
+
+
+def test_work_cut_by_a_restart_says_so(store, tmp_path):
     chat = store.add("chat", title="x", updated="", messages=[{"role": "user", "text": "x", "at": ""}])
     for subject in (chat["id"], "a deleted chat"):
         store.add("run", kind="chat", subject=subject, title="x", state="running", steps=[], error=None)
     meeting = store.add("meeting", title="x", state="running", error=None)
     earlier = {"text": "Eski sonuç", "warnings": []}
     store.add("task", title="x", due="", owner="quill", state="running", result=earlier)
-    app = create_app(Settings(data_dir=tmp_path), FakeModel(), lambda query: [])
-    client = TestClient(app, base_url="http://localhost")
+    page = Page(tmp_path)
+    client = page.client
 
     assert {run["state"] for run in client.get("/api/runs").json()} == {"failed"}
     assert "yarıda kaldı" in client.get(f"/api/chats/{chat['id']}").json()["messages"][-1]["error"]["tr"]
@@ -222,6 +232,7 @@ def test_work_cut_by_a_restart_says_so(tmp_path):
     task = client.get("/api/tasks").json()[0]
     assert task["state"] == "open" and task["result"]["text"] == "Eski sonuç"
     assert "yarıda kaldı" in task["result"]["error"]["tr"]
+    page.app.state.services.close()
 
 
 @pytest.mark.parametrize("kind", ["chats", "meetings", "tasks", "library", "memory"])
@@ -396,6 +407,40 @@ def test_made_up_dates_are_replaced_by_those_in_the_documents(page):
     assert "**29** gün" in reply["text"] and reply["warnings"] == []
 
 
+@pytest.mark.parametrize(
+    ("words", "shown"),
+    [("Son gün 19 Mayıs 2027 [1].", "Son gün 19 Mayıs 2027 [1].\n\n"), ("Son gün 15 Mayıs [1].", "")],
+)
+def test_a_date_before_one_in_the_documents_is_found_by_code(page, words, shown):
+    page.client.post("/api/library?name=not.txt", content="Eski sürüm 30 Haziran 2027'de kapanıyor.".encode())
+    sums = [{"label": "Son gün", "expression": "2027-06-30 - 6 hafta", "unit": "tarih"}]
+    page.model.answers["Set up the sums"] = ["[]", json.dumps(sums)]
+    page.model.answers["Write search words"] = "eski sürüm old version"
+    page.model.answers["Do the task."] = words
+    reply = page.chat("Eski sürüm kapanmadan 6 hafta önce hangi gün?", ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == f"{shown}- Son gün: 2027-06-30 - 6 hafta = **2027-05-19 (Çarşamba)**"
+    assert reply["warnings"] == []
+
+
+@pytest.mark.parametrize(
+    ("request_text", "expression", "unit", "shown"),
+    [
+        (
+            "Faiz %3,125'ten %3,875'e çıktı, kaç puan arttı?",
+            "(3.875 - 3.125) * 100",
+            "puan",
+            "3.875 - 3.125 = **0,75** puan",
+        ),
+        ("Oran 0,3'ten 0,5'e çıktı, kaç puan?", "(0.5 - 0.3) * 100", "puan", "(0.5 - 0.3) * 100 = **20** puan"),
+        ("Kutu 3 liradan 5 liraya çıktı, 100 kutuda fark ne?", "(5 - 3) * 100", "TL", "(5 - 3) * 100 = **200** TL"),
+    ],
+)
+def test_the_points_between_two_percentages_are_not_multiplied_again(page, request_text, expression, unit, shown):
+    page.model.answers["Set up the sums"] = json.dumps([{"label": "Fark", "expression": expression, "unit": unit}])
+    reply = page.chat(request_text, ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == f"- Fark: {shown}"
+
+
 def test_the_documents_are_left_alone_when_the_request_has_the_numbers(page):
     page.client.post("/api/library?name=not.txt", content=b"Bir tente 4200 TL.")
     page.model.answers["Set up the sums"] = '[{"label": "Tente", "expression": "2 * 5000", "unit": "TL"}]'
@@ -411,10 +456,13 @@ def test_the_documents_are_left_alone_when_the_request_has_the_numbers(page):
         ("2 litre, 0,125 litrelik kaç bardak eder?", "2 / 0.125", "2 / 0.125 = **16** TL"),
         ("1.500 TL'ye yüzde 20 KDV eklenirse?", "1500 * 1.20", "1500 * 1.20 = **1.800** TL"),
         ("12.400 TL'ye yüzde 18 indirim?", "12400 * 0.82", "12400 * 0.82 = **10.168** TL"),
+        ("08.15'ten 17.00'ye kaç saat?", "17.00 - 8.15", "17:00 - 8:15 = **8,75** saat"),
+        ("22:30'dan 01:45'e, 15 dakika molayla?", "01:45 - 22:30 - 15 / 60", "01:45 - 22:30 - 15 / 60 = **3** saat"),
     ],
 )
 def test_everyday_sums_are_right_and_raise_no_warning(page, request_text, expression, shown):
-    page.model.answers["Set up the sums"] = json.dumps([{"label": "x", "expression": expression, "unit": "TL"}])
+    sums = [{"label": "x", "expression": expression, "unit": shown.split()[-1]}]
+    page.model.answers["Set up the sums"] = json.dumps(sums)
     reply = page.chat(request_text, ("divider", "Hesapla"))["messages"][1]
     assert shown in reply["text"] and reply["warnings"] == []
 

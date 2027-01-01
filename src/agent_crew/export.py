@@ -8,6 +8,7 @@ from io import BytesIO
 from docx import Document
 
 from .crew import CREW
+from .sources import reference
 
 
 def _clean(value):
@@ -82,5 +83,5 @@ def minutes_file(meeting: dict) -> bytes:
     if meeting["sources"]:
         document.add_heading(titles[4], 2)
         for source in meeting["sources"]:
-            document.add_paragraph(f"[{source['number']}] {source['title']} ({source['year'] or '-'}). {source['url']}")
+            document.add_paragraph(reference(source))
     return _bytes(document)

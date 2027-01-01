@@ -27,6 +27,11 @@ class Services:
         """Fresh for every run, so each run has its own call limit."""
         return Tools(BudgetedModel(self.model, self.settings.max_llm_calls), self.papers, self.library, self.store)
 
+    def close(self) -> None:
+        """First the work, then the database: a job that is stopped still writes down how it ended."""
+        self.runner.close()
+        self.store.close()
+
     def changed(self, what: str, subject: str = "") -> None:
         """Tell open pages that something they show has changed."""
         self.hub.publish(type="changed", what=what, subject=subject)
