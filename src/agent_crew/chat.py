@@ -200,5 +200,5 @@ def answer(desk: Desk, history: list[dict]) -> dict:
         "work": done,
         "sources": desk.source_list(state["answer"]),
         "warnings": warnings,
-        "approvals": propose(desk.store, desk.run.id, proposals),
+        "approvals": propose(desk.store, desk.run.id, desk.checked(proposals, warnings)),
     }

@@ -121,7 +121,23 @@ class Desk:
     def audit(self, text: str, cites: bool) -> list[dict]:
         title = self.words("Sayılar ve kaynaklar denetleniyor", "Checking numbers and sources")
         with self.run.step("seal", title):
-            return [problem.both() for problem in audit(text, self.evidence(), len(self.sources), cites)]
+            return self._problems(text, cites)
+
+    def _problems(self, text: str, cites: bool) -> list[dict]:
+        return [problem.both() for problem in audit(text, self.evidence(), len(self.sources), cites)]
+
+    def checked(self, proposals: list[dict], warnings: list[dict]) -> list[dict]:
+        """The proposals with what a yes should rest on: the warnings and the sources that they name.
+
+        A draft is the text that was just audited, so these `warnings` are its own. A task and a question are not.
+        """
+        ready = []
+        for item in proposals:
+            words = item.get("text", item["title"])
+            named = [source for source in self.source_list(words) if source["number"] in cited(words)]
+            own = warnings if "text" in item else self._problems(words, cites=False)
+            ready.append({**item, "warnings": own, "sources": named, "language": self.language})
+        return ready
 
     def evidence(self) -> str:
         """Everything that can support a number in this run."""

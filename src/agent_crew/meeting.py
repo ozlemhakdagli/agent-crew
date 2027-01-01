@@ -127,7 +127,7 @@ class Meeting:
             outcome = desk.work(job["agent"], job["task"], f"Meeting:\n{self._said()}\n\n{results}")
             job |= {"result": outcome.text, "warnings": desk.audit(outcome.text, outcome.cites)}
             results += f"{CREW[job['agent']].name[desk.language]}: {outcome.text}\n\n"
-            proposals += outcome.proposals
+            proposals += desk.checked(outcome.proposals, job["warnings"])
             self._set(jobs=jobs, sources=desk.source_list())
         return results, proposals
 
@@ -138,14 +138,11 @@ class Meeting:
             questions = parse_strings(desk.ask("compass", DECIDE, record))[:2]
             summary = desk.ask("compass", CLOSE, record)
         points = [line for line in summary.splitlines() if re.match(r"\s*([-*•]|\d+[.)])\s", line)]
-        decisions = [
-            {"kind": "decision", "agent": "compass", "title": question[:300], "language": desk.language}
-            for question in questions
-        ]
+        decisions = [{"kind": "decision", "agent": "compass", "title": question[:300]} for question in questions]
         summary = "\n".join(points) if len(points) > 1 else summary
         self._set(
             summary=summary,
             warnings=desk.audit(summary, cites=False),
-            approvals=propose(desk.store, desk.run.id, [*proposals, *decisions]),
+            approvals=propose(desk.store, desk.run.id, [*proposals, *desk.checked(decisions, [])]),
             state="done",
         )

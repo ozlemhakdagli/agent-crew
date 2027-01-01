@@ -104,11 +104,12 @@ def start_task(services: Services, task_id: str, language: str) -> dict:
     def work(run: Run) -> None:
         desk = Desk(services.tools(), run, language, task["title"])
         outcome = desk.work(task["owner"], task["title"])
+        warnings = desk.audit(outcome.text, outcome.cites)
         result = {
             "text": outcome.text,
             "sources": desk.source_list(),
-            "warnings": desk.audit(outcome.text, outcome.cites),
-            "approvals": propose(store, run.id, outcome.proposals),
+            "warnings": warnings,
+            "approvals": propose(store, run.id, desk.checked(outcome.proposals, warnings)),
             "at": now(),
         }
         store.update("task", task_id, state="done", result=result)
