@@ -2,34 +2,38 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![tests](https://img.shields.io/github/actions/workflow/status/ozlemhakdagli/agent-crew/ci.yml?branch=main&label=tests)](https://github.com/ozlemhakdagli/agent-crew/actions/workflows/ci.yml)
-![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Python 3.12 or newer](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+
+**Local agents draft, code checks the numbers, you decide.**
 
 A crew of eight AI agents for one person. You write a job in a web page, a coordinator gives it to the right agents, and its drafts, tasks and decisions wait for your approval. It runs on your own computer with a local language model. The interface is available in English and Turkish.
 
 <p align="center">
-  <img src="assets/images/crew.png" alt="The crew map while an agent works" width="100%" />
+  <img src="assets/images/demo.gif" alt="A request, the agents at work, a draft with a number that the documents do not hold, the edit and the yes that saves it" width="100%" />
 </p>
+<p align="center"><sub>A real run of a local model on made-up notes. Only the waiting is played faster.</sub></p>
+
 <p align="center">
-  <img src="assets/images/chat.png" alt="An answer with its source and the steps behind it" width="100%" />
+  <img src="assets/images/crew.png" alt="The crew map while an agent works" width="49%" />
+  <img src="assets/images/chat.png" alt="An answer with its source and the steps behind it" width="49%" />
 </p>
 <p align="center">
   <img src="assets/images/today.png" alt="Today page with tasks, a waiting proposal and the last meeting" width="49%" />
   <img src="assets/images/meeting.png" alt="A finished meeting with its summary" width="49%" />
 </p>
-<p align="center"><sub>Screenshots use made-up notes about a software release. The answers are real answers of a local model.</sub></p>
 
 ## Features
 
-- Chat: write a job and see which agent did what, with the sources it used
+- Chat: write a job and see which agent did what, with the sources it used. They stay with the text when you ask to turn an answer into a report
 - Meetings: the crew discusses a topic, shares out the work and writes the minutes, which you can download as a Word file
-- Approvals: tasks, documents and decisions wait for your yes or no
+- Approvals: tasks, documents and decisions wait for your yes or no, each with its warnings, its sources and a link to where it comes from. An approved draft is saved with the list of its sources
 - Tasks with a due date, done by you or by an agent
 - Documents: search in your own PDF, TXT and MD files
 - Memory: short facts and decisions that the crew keeps in mind
 - Live map of who is working, and a replay of the last job
-- Work done by code, not by the model: sums, days between dates, due dates, and the check for numbers and source numbers without support
+- Work done by code, not by the model: sums, days between dates, a date some weeks before another one, hours between clock times, due dates, and the check for numbers and source numbers without support
 - Delete data by group: chats, meetings, tasks, documents or memory
 - Ten themes
 
@@ -41,7 +45,7 @@ A crew of eight AI agents for one person. You write a job in a web page, a coord
 | Researcher | Searches academic papers on [OpenAlex](https://openalex.org) and cites them |
 | Archivist | Searches your documents and the memory |
 | Analyst | Sets up a sum, with numbers and dates from the request or your documents; code works it out |
-| Planner | Splits a goal into tasks with dates |
+| Planner | Splits a goal into tasks with dates, with the help of your documents |
 | Writer | Drafts texts from your documents and the other agents' findings |
 | Reviewer | Looks for gaps and can send the work back once |
 | Auditor | Checks numbers and source numbers with code, without the model |
@@ -117,10 +121,10 @@ The steps are a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Th
 
 | Result | 63 requests used to improve the prompt | 37 requests held out |
 | :--- | :--- | :--- |
-| Exactly the right agents | 61 / 63 | 36 / 37 |
-| Right agents included | 62 / 63 | 36 / 37 |
+| Exactly the right agents | 60 / 63 | 35 / 37 |
+| Right agents included | 61 / 63 | 36 / 37 |
 
-The held-out requests say more about new ones: nobody looked at which of them failed while the prompt was changed. 36 of 37 can mean anything from 86% to 100%. The same author wrote the requests and the prompt, so real requests can still be harder.
+The held-out requests say more about new ones: nobody looked at which of them failed while the prompt was changed. 35 of 37 can mean anything from 82% to 99%. The same author wrote the requests and the prompt, so real requests can still be harder.
 
 A plan took 0.7 s on an RTX 3080 Ti, and 10.8 s on a CPU with an earlier version. Run it again, with the model server on this computer, with `python -m agent_crew.evaluate`. A number after it repeats the round, because answers vary a little. It lists the requests of the first column and only counts those held out.
 
@@ -130,17 +134,17 @@ A plan took 0.7 s on an RTX 3080 Ti, and 10.8 s on a CPU with an earlier version
 
 | Result | The crew | One agent, same search | One agent, all documents in the prompt |
 | :--- | :--- | :--- | :--- |
-| Every expected fact in the answer | 29 / 30 | 30 / 30 | 30 / 30 |
+| Every expected fact in the answer | 30 / 30 | 30 / 30 | 30 / 30 |
 | Says that the documents do not answer | 8 / 8 | 8 / 8 | 8 / 8 |
 | Right result when a sum or a text is needed too | 16 / 16 | 13 / 16 | 12 / 16 |
-| Average time for a question of the first two rows | 3.2 s | 1.7 s | 1.9 s |
-| Model calls for the same | 4.1 | 2 | 1 |
+| Average time for a question of the first two rows | 3.5 s | 1.7 s | 1.9 s |
+| Model calls for the same | 4.2 | 2 | 1 |
 
 **On questions about documents the crew is not better than one agent, and it takes twice as long.** It did better on questions that need a sum or the days between two dates, because there code does the arithmetic instead of the model. What else the crew adds is not measured here: tasks, proposals that wait for your yes, meetings and a record of who did what. Putting everything into the prompt works only while the documents are short, as these are.
 
-The numbers are small: 29 of 30 can mean anything from 83% to 99%, and 16 of 16 from 81% to 100%. Answers vary between rounds. The search and the analyst were improved with these questions, so expect lower results on your own files.
+The numbers are small: 30 of 30 can mean anything from 89% to 100%, and 16 of 16 from 81% to 100%. Answers vary between rounds: an earlier round found 29 of 30. The search and the analyst were improved with these questions, so expect lower results on your own files.
 
-The auditor was measured on the crew's answers to the first 30 questions. Code made each number of two or more digits wrong by one, and the auditor noticed 61 of 76. It misses a wrong number that stands somewhere else in the material.
+The auditor was measured on the crew's answers to the first 30 questions. Code made each number of two or more digits wrong by one, and the auditor noticed 44 of 60. It misses a wrong number that stands somewhere else in the material.
 
 Run it with `python -m agent_crew.evaluate_answers`, and add `one` or `all` for the other two columns. It also saves every answer, because code can find a fact but cannot judge a sentence.
 
@@ -163,8 +167,17 @@ So open the source before you use a sentence; its link is below the answer. The 
 - Small models write weak text and repeat each other in meetings. Read the results, not only the summary.
 - The crew cannot see news, weather or prices. It searches only your documents and academic papers.
 - The researcher reads the abstracts of papers, not the whole text.
+- Asked for a longer text than the sources can fill, the writer adds general sentences that no source supports. No check notices them.
+- Code works out a sum or a date only when the coordinator asks the analyst. Sometimes another agent does it in its head, and then a date can be a day off without a warning.
 - The auditor finds a number that the material never mentions. It does not notice a number from the material in the wrong place, a wrong single digit outside a date like 2027-02-05, or a wrong sentence without numbers.
 - One person, one computer: there is no login.
+
+## Related work
+
+- [Single-Agent LLMs Outperform Multi-Agent Systems on Multi-Hop Reasoning Under Equal Thinking Token Budgets](https://arxiv.org/abs/2604.02460) (Tran and Kiela, 2026): one agent matches or beats several when both may think equally long. The comparison above points the same way for questions about documents. The roles here are for work that you can follow and check, not for better answers.
+- [Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657) (Cemri et al., 2025): 14 kinds of failure in three groups, one of them the checking of the result. Here a part of that check is code instead of one more model.
+- [Plan-Then-Execute](https://arxiv.org/abs/2502.01390) (He et al., 2025): in a study with 248 people, agents "can work well when a high-quality plan and necessary user involvement in execution are available".
+- [Magentic-UI](https://arxiv.org/abs/2507.22358) (Mozannar et al., 2025): an open-source interface with six ways to involve a person in the work of agents, such as co-planning and action guards. The approvals here are a small version of that idea.
 
 ## Repository contents
 
