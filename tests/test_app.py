@@ -411,10 +411,13 @@ def test_the_documents_are_left_alone_when_the_request_has_the_numbers(page):
         ("2 litre, 0,125 litrelik kaç bardak eder?", "2 / 0.125", "2 / 0.125 = **16** TL"),
         ("1.500 TL'ye yüzde 20 KDV eklenirse?", "1500 * 1.20", "1500 * 1.20 = **1.800** TL"),
         ("12.400 TL'ye yüzde 18 indirim?", "12400 * 0.82", "12400 * 0.82 = **10.168** TL"),
+        ("08.15'ten 17.00'ye kaç saat?", "17.00 - 8.15", "17:00 - 8:15 = **8,75** saat"),
+        ("22:30'dan 01:45'e, 15 dakika molayla?", "01:45 - 22:30 - 15 / 60", "01:45 - 22:30 - 15 / 60 = **3** saat"),
     ],
 )
 def test_everyday_sums_are_right_and_raise_no_warning(page, request_text, expression, shown):
-    page.model.answers["Set up the sums"] = json.dumps([{"label": "x", "expression": expression, "unit": "TL"}])
+    sums = [{"label": "x", "expression": expression, "unit": shown.split()[-1]}]
+    page.model.answers["Set up the sums"] = json.dumps(sums)
     reply = page.chat(request_text, ("divider", "Hesapla"))["messages"][1]
     assert shown in reply["text"] and reply["warnings"] == []
 

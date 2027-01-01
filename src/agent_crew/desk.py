@@ -13,6 +13,7 @@ from .checks import (
     audit,
     calculate,
     cited,
+    clock_times,
     loose_inputs,
     plain_thousands,
     repeats_result,
@@ -307,19 +308,21 @@ class Desk:
             '[{"label": "rent for 3 months", "expression": "3 * 1250", "unit": "TL"}]. In "expression" use only '
             "numbers with a decimal point, + - * / and brackets. Write a percentage as a fraction: 20% is 0.20. When "
             "the answer itself is a percentage, multiply by 100. For the days between two dates subtract them, the "
-            'later one first: "2026-12-24 - 2026-11-30". Never guess a number: answer [] when one is missing. '
-            f"Today is {date.today()}."
+            'later one first: "2026-12-24 - 2026-11-30". For the hours from one time of the day to another write '
+            'hours(start, end) in 24-hour form: "hours(22:30, 01:45)" is 3.25 hours. Never guess a number: answer [] '
+            f"when one is missing. Today is {date.today()}."
         )
         lines, supported = [], True
         for item in parse_objects(self.ask("divider", ask, self._material(task, before, sources)))[:8]:
+            unit = str(item.get("unit") or "").strip()
             expression = plain_thousands(str(item.get("expression") or ""), self.evidence(), self.language)
+            expression = clock_times(expression, self.evidence(), unit)
             try:
                 if not re.search(r"\d\)*\s*[-+*/]", expression):
                     continue  # a lone number is not a sum
                 value = calculate(expression)
             except ValueError:
                 continue
-            unit = str(item.get("unit") or "").strip()
             share = "/" in expression and abs(value) <= 1 and not TIMES_100.search(expression)
             if share and re.match("%|percent|yüzde", unit.lower()):
                 expression, value = f"({expression}) * 100", value * 100  # the model left it as a fraction

@@ -1,6 +1,6 @@
 import pytest
 
-from agent_crew.checks import audit, calculate, loose_inputs, plain_thousands, show_number, unsupported
+from agent_crew.checks import audit, calculate, clock_times, loose_inputs, plain_thousands, show_number, unsupported
 from agent_crew.llm import parse_list, parse_objects
 
 
@@ -35,6 +35,47 @@ def test_dates_can_only_be_subtracted(text):
 
 
 @pytest.mark.parametrize(
+    ("text", "hours"),
+    [
+        ("17:15 - 08:45", 8.5),
+        ("01:45 - 22:30", 3.25),  # past midnight
+        ("6 * (18:00 - 8:30)", 57),
+        ("(12:00 - 08:30) + (17:30 - 13:00) - 30 / 60", 7.5),
+        ("(16:05 - 14:20) * 60", 105),
+        ("3 * 01:30", 4.5),
+    ],
+)
+def test_hours_between_clock_times_are_counted_by_code(text, hours):
+    assert calculate(text) == hours
+
+
+@pytest.mark.parametrize("text", ["25:00 - 08:00", "24:45 - 22:30", "08:75 - 07:00", "1:2 - 1:1"])
+def test_what_is_no_clock_time_is_refused(text):
+    with pytest.raises(ValueError):
+        calculate(text)
+
+
+@pytest.mark.parametrize(
+    ("expression", "text", "unit", "times"),
+    [
+        ("hours(08:15, 17:00)", "", "saat", "17:00 - 08:15"),
+        ("hours(22.30, 1.45) * 60", "", "dakika", "(1:45 - 22:30) * 60"),
+        ("5 * (hours(08:30, 12:00) + hours('13:00', '17:30'))", "", "", "5 * ((12:00 - 08:30) + (17:30 - 13:00))"),
+        ("25:20 - 21:50", "", "hours", "01:20 - 21:50"),  # 25:20 is 01:20 on the next day
+        ("17.00 - 8.15", "08.15'ten 17.00'ye kadar", "saat", "17:00 - 8:15"),
+        ("6 * (18.00 - 08.30)", "08.30 ile 18.00 arasında açık", "hours", "6 * (18:00 - 08:30)"),
+        ("(16.05 - 14.20) * 60", "from 14:20 to 16:05", "minutes", "(16:05 - 14:20) * 60"),
+        ("17.00 - 8.15", "17.00 TL ve 8.15 TL", "TL", "17.00 - 8.15"),  # prices
+        ("17.00 - 8.25", "08.15'ten 17.00'ye kadar", "saat", "17.00 - 8.25"),  # the model counted in decimals itself
+        ("7.50 - 1.25", "7,50 saat çalıştım, 1,25 saat mola", "saat", "7.50 - 1.25"),
+        ("7.50 - 1.25", "7.50 hours of work with 1.25 hours of breaks", "hours", "7.50 - 1.25"),
+    ],
+)
+def test_clock_times_are_written_in_one_way(expression, text, unit, times):
+    assert clock_times(expression, text, unit) == times
+
+
+@pytest.mark.parametrize(
     ("expression", "text", "language", "plain"),
     [
         ("1.850 * 12", "Aylık 1.850 TL", "tr", "1850 * 12"),
@@ -64,6 +105,9 @@ def test_thousands_copied_from_a_turkish_text_are_no_decimals(expression, text, 
         ("30 / 240 * 100", "30 of 240", []),
         ("100 / 4", "4 people", ["100"]),
         ("2 * 5000", "2 tents", ["5000"]),
+        ("01:20 - 21:50", "from 9:50 pm to 1:20 am", []),
+        ("17:00 - 09:00", "9 am to 5 p.m.", []),
+        ("18:00 - 09:00", "9 am to 5 pm", ["18.00"]),
     ],
 )
 def test_inputs_of_a_sum_that_nobody_gave_are_found(expression, evidence, loose):

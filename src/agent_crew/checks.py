@@ -28,6 +28,9 @@ MONTHS = (
 )
 ISO_DATE = re.compile(r"""["']?\b(\d{4}-\d{2}-\d{2})\b["']?""")
 CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\b")  # 08:30 is written 08.30 in Turkish
+PM = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*p\.?m\b", re.IGNORECASE)
+TIME = r"""["']?\b([01]?\d|2[0-3]):([0-5]\d)\b["']?"""
+TIME_UNIT = r"(?:saat|dakika|hour|minute|min\b|h\b)"
 TIMES_100 = re.compile(r"\*\s*100(?:\.0+)?(?![\d.])|(?<![\d.])100(?:\.0+)?\s*\*")  # makes a share a percentage
 CALENDAR = "12 24 52 60 365"  # months, hours, weeks, minutes and days: a sum may use them without a source
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
@@ -65,7 +68,8 @@ def _names_day(evidence: str, iso: str) -> bool:
 
 
 def _known(evidence: str) -> set[str]:
-    known = {form for number in NUMBER.findall(evidence) for form in _forms(number)}
+    evenings = [f"{int(hour) % 12 + 12}.{minute or '00'}" for hour, minute in PM.findall(evidence)]  # 5 pm is 17:00
+    known = {form for number in [*NUMBER.findall(evidence), *evenings] for form in _forms(number)}
     # Only the months with two digits: single digits are not checked.
     return known | {
         str(n) for n, names in enumerate(MONTHS, 1) if n > 9 and re.search(rf"\b(?:{names})", evidence.lower())
@@ -110,6 +114,41 @@ def plain_thousands(expression: str, text: str, language: str) -> str:
     return re.sub(r"(?<![\d.])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])", plain, expression)
 
 
+def clock_times(expression: str, text: str, unit: str) -> str:
+    """Write hours(08:15, 17:00) as 17:00 - 08:15, and the same for 17.00 - 8.15 if the text has these as clock times.
+
+    Taken as decimals that last one would give 8.85 hours instead of 8.75.
+    """
+
+    def with_colons(match: re.Match) -> str:
+        known = all(
+            re.search(rf"(?<![\d.,:])0?{int(hour)}[.:]{minute}(?![\d:]|[.,]\d|\s*{TIME_UNIT})", text)
+            for hour, minute in (match.group(1, 2), match.group(3, 4))
+        )
+        return match[0].replace(".", ":") if known else match[0]
+
+    expression = re.sub(
+        r"""hours\(["'\s]*(\d{1,2})[:.](\d{2})["'\s]*,["'\s]*(\d{1,2})[:.](\d{2})["'\s]*\)""",
+        r"(\3:\4 - \1:\2)",
+        expression,
+    )
+    expression = re.sub(r"^\(([^()]*)\)$", r"\1", expression.strip())
+    expression = re.sub(r"\b(2[4-9]|3\d)(?=:[0-5]\d\b)", lambda match: f"{int(match[0]) - 24:02}", expression)
+    if re.match(TIME_UNIT, unit, re.IGNORECASE):
+        time = r"(\d{1,2})\.([0-5]\d)"
+        expression = re.sub(rf"(?<![\d.:]){time}\s*-\s*{time}(?![\d.:])", with_colons, expression)
+    return expression
+
+
+def _hours(match: re.Match) -> str:
+    """The hours from one time of the day to the next, past midnight too. A lone 1:30 is one hour and a half."""
+    hour, minute, earlier_hour, earlier_minute = (int(part or 0) for part in match.groups())
+    minutes = hour * 60 + minute
+    if match[3]:
+        minutes = (minutes - earlier_hour * 60 - earlier_minute) % (24 * 60)
+    return f"({minutes / 60})"
+
+
 def repeats_result(text: str, sums: str) -> bool:
     """Whether the text names at least one result of the sums, which are written as = **4**."""
     named = _known(CITATION.sub("", text))
@@ -136,7 +175,10 @@ def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Me
 
 
 def calculate(expression: str) -> float:
-    """Only numbers, + - * / and brackets; one date minus another gives days. Anything else is a ValueError."""
+    """Only numbers, + - * / and brackets; a date minus a date gives days, a time minus a time gives hours.
+
+    Anything else is a ValueError.
+    """
 
     def value(node: ast.AST) -> float | date:
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
@@ -155,7 +197,8 @@ def calculate(expression: str) -> float:
     if len(expression) > 300:
         raise ValueError("too long")
     try:
-        result = value(ast.parse(ISO_DATE.sub(r'"\1"', expression.strip()), mode="eval").body)
+        plain = re.sub(rf"{TIME}(?:\s*-\s*{TIME})?", _hours, ISO_DATE.sub(r'"\1"', expression.strip()))
+        result = value(ast.parse(plain, mode="eval").body)
     except (SyntaxError, TypeError, ZeroDivisionError, OverflowError, RecursionError, MemoryError) as error:
         raise ValueError("not a sum") from error
     if isinstance(result, date):
