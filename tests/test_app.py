@@ -422,6 +422,25 @@ def test_a_date_before_one_in_the_documents_is_found_by_code(page, words, shown)
     assert reply["warnings"] == []
 
 
+@pytest.mark.parametrize(
+    ("request_text", "expression", "unit", "shown"),
+    [
+        (
+            "Faiz %3,125'ten %3,875'e çıktı, kaç puan arttı?",
+            "(3.875 - 3.125) * 100",
+            "puan",
+            "3.875 - 3.125 = **0,75** puan",
+        ),
+        ("Oran 0,3'ten 0,5'e çıktı, kaç puan?", "(0.5 - 0.3) * 100", "puan", "(0.5 - 0.3) * 100 = **20** puan"),
+        ("Kutu 3 liradan 5 liraya çıktı, 100 kutuda fark ne?", "(5 - 3) * 100", "TL", "(5 - 3) * 100 = **200** TL"),
+    ],
+)
+def test_the_points_between_two_percentages_are_not_multiplied_again(page, request_text, expression, unit, shown):
+    page.model.answers["Set up the sums"] = json.dumps([{"label": "Fark", "expression": expression, "unit": unit}])
+    reply = page.chat(request_text, ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == f"- Fark: {shown}"
+
+
 def test_the_documents_are_left_alone_when_the_request_has_the_numbers(page):
     page.client.post("/api/library?name=not.txt", content=b"Bir tente 4200 TL.")
     page.model.answers["Set up the sums"] = '[{"label": "Tente", "expression": "2 * 5000", "unit": "TL"}]'

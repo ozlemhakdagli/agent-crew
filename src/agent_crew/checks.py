@@ -36,6 +36,7 @@ CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\b")  # 08:30 is written 08.30 in Turkis
 PM = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*p\.?m\b", re.IGNORECASE)
 TIME = r"""["']?\b([01]?\d|2[0-3]):([0-5]\d)\b["']?"""
 TIME_UNIT = r"(?:saat|dakika|hour|minute|min\b|h\b)"
+PERCENTAGE = re.compile(rf"(?:%|yüzde)\s*({NUMBER.pattern})|({NUMBER.pattern})\s*(?:%|percent)", re.IGNORECASE)
 TIMES_100 = re.compile(r"\*\s*100(?:\.0+)?(?![\d.])|(?<![\d.])100(?:\.0+)?\s*\*")  # makes a share a percentage
 CALENDAR = "12 24 52 60 365"  # months, hours, weeks, minutes and days: a sum may use them without a source
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
@@ -144,6 +145,17 @@ def clock_times(expression: str, text: str, unit: str) -> str:
         time = r"(\d{1,2})\.([0-5]\d)"
         expression = re.sub(rf"(?<![\d.:]){time}\s*-\s*{time}(?![\d.:])", with_colons, expression)
     return expression
+
+
+def points(expression: str, text: str, unit: str) -> str:
+    """From 3% to 5% is 2 points. Written as (5 - 3) * 100, the model multiplied what was a percentage already."""
+    match = re.fullmatch(r"\(\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*\)\s*\*\s*100", expression.strip())
+    if not match or not re.match(r"%|percent|yüzde|point|puan", unit, re.IGNORECASE):
+        return expression
+    percentages = {
+        form for groups in PERCENTAGE.findall(text) for number in filter(None, groups) for form in _forms(number)
+    }
+    return f"{match[1]} - {match[2]}" if all(_forms(number) & percentages for number in match.groups()) else expression
 
 
 def _hours(match: re.Match) -> str:
