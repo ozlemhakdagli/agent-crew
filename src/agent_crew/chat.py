@@ -23,8 +23,9 @@ PLAN = (
     "Answer only with a JSON list of at most 3 objects in working order: "
     '[{"agent": "short name", "task": "what exactly to do"}]. Use as few agents as possible, usually one. '
     "Answer [] when you can reply yourself: greetings, opinions, questions about this crew or about who you are. "
-    "You see the user's task list yourself, so also answer [] when they ask what they have to do, what is due or what "
-    "is late. Also answer [] for news, weather, prices and other current facts: nobody in the crew can look up those."
+    "You see the user's task list yourself, so also answer [] when they ask what they have to do, what is planned, "
+    "what is due or what is late. Also answer [] for news, weather, prices and other current facts: nobody in the crew "
+    "can look up those."
 )
 USES = {
     "spyglass": "finds academic papers and evidence on a topic; not for news or current events",
