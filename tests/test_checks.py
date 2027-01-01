@@ -1,6 +1,16 @@
 import pytest
 
-from agent_crew.checks import audit, calculate, clock_times, loose_inputs, plain_thousands, show_number, unsupported
+from agent_crew.checks import (
+    audit,
+    calculate,
+    clock_times,
+    lettered,
+    loose_inputs,
+    plain_thousands,
+    show_number,
+    unsupported,
+    without_citations,
+)
 from agent_crew.llm import parse_list, parse_objects
 
 
@@ -112,6 +122,17 @@ def test_thousands_copied_from_a_turkish_text_are_no_decimals(expression, text, 
 )
 def test_inputs_of_a_sum_that_nobody_gave_are_found(expression, evidence, loose):
     assert loose_inputs(expression, evidence) == loose
+
+
+@pytest.mark.parametrize(
+    ("text", "letters", "nothing"),
+    [
+        ("It helps [2]. All agree [1, 28].", "It helps (b). All agree (a, ab).", "It helps. All agree."),
+        ("items[2] since [2024]", "items[2] since [2024]", "items[2] since [2024]"),  # code and a year
+    ],
+)
+def test_source_numbers_of_another_text_do_not_look_like_ours(text, letters, nothing):
+    assert lettered(text) == letters and without_citations(text) == nothing
 
 
 def test_numbers_are_shown_in_the_language():

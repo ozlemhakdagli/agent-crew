@@ -14,10 +14,12 @@ from .checks import (
     calculate,
     cited,
     clock_times,
+    lettered,
     loose_inputs,
     plain_thousands,
     repeats_result,
     show_number,
+    without_citations,
 )
 from .crew import CREW, WORKERS, active, find_agent, settings_of
 from .library import Library
@@ -159,9 +161,10 @@ class Desk:
     def _numbered(self, found: list[Source]) -> str:
         lines = []
         for source in found:
+            text = lettered(source.text)
             if source not in self.sources:
-                self.support(f"{source.title} {source.year or ''} {source.text}")
-            lines.append(f"[{self._number(source)}] {source.title} ({source.year or '-'})\n{source.text}")
+                self.support(f"{source.title} {source.year or ''} {text}")
+            lines.append(f"[{self._number(source)}] {source.title} ({source.year or '-'})\n{text}")
         return "\n\n".join(lines)
 
     def recall(self, message: dict) -> str:
@@ -241,7 +244,7 @@ class Desk:
         return search(self._search_words[request], limit) or search(request, limit)
 
     def _notes(self) -> str:
-        return "\n".join(f"- {note['text']}" for note in self.store.all("memory", 20))
+        return "\n".join(f"- {without_citations(note['text'])}" for note in self.store.all("memory", 20))
 
     def _facts(self, task: str) -> str:
         """What the user's documents and the memory say about the task."""
@@ -367,16 +370,17 @@ class Desk:
             if task["state"] != "done"
         ][:12]
         waiting = [f"- {item['title']}" for item in self.store.all("approval") if item["state"] == "waiting"][:8]
-        notes = [f"- {note['text']}" for note in self.store.all("memory", 10)]
+        notes = [f"- {without_citations(note['text'])}" for note in self.store.all("memory", 10)]
         last = next((meeting for meeting in self.store.all("meeting", 5) if meeting.get("summary")), None)
         parts = [f"Today: {date.today():%Y-%m-%d, %A}"]
         for title, lines in (("Open tasks", tasks), ("Waiting for the user", waiting), ("Memory", notes)):
             parts.append(f"{title}:\n" + ("\n".join(lines) or "- none"))
         self.support("\n\n".join(parts))
         if last:
-            parts.append(f"Summary of the last meeting:\n{last['summary']}")
+            summary = without_citations(last["summary"])
+            parts.append(f"Summary of the last meeting:\n{summary}")
             if last.get("warnings") == []:  # the model wrote it, so its numbers count only after a clean audit
-                self.support(last["summary"])
+                self.support(summary)
         return f"<data>{'\n\n'.join(parts)}</data>"
 
     def source_list(self, text: str = "") -> list[dict]:

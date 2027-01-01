@@ -34,6 +34,7 @@ TIME_UNIT = r"(?:saat|dakika|hour|minute|min\b|h\b)"
 TIMES_100 = re.compile(r"\*\s*100(?:\.0+)?(?![\d.])|(?<![\d.])100(?:\.0+)?\s*\*")  # makes a share a percentage
 CALENDAR = "12 24 52 60 365"  # months, hours, weeks, minutes and days: a sum may use them without a source
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+FOREIGN = re.compile(r"(?<!\w)\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]")  # of another text; items[2] and [2024] are none
 LIST_NUMBER = re.compile(r"(?m)^\s*\d+[.)]\s")
 OPERATORS = {
     ast.Add: operator.add,
@@ -158,6 +159,20 @@ def repeats_result(text: str, sums: str) -> bool:
 def cited(text: str) -> set[int]:
     """The source numbers that the text names."""
     return {int(number) for group in CITATION.findall(text) for number in group.split(",")}
+
+
+def without_citations(text: str) -> str:
+    """Source numbers belong to one text. In an answer, [2] would name a source that a note never meant."""
+    return re.sub(rf"\s*{FOREIGN.pattern}", "", text)
+
+
+def lettered(text: str) -> str:
+    """[2, 5] of a document becomes (b, e). The model would copy a number, even (2), as one of our sources."""
+
+    def letters(number: int) -> str:
+        return letters((number - 1) // 26) + chr(ord("a") + (number - 1) % 26) if number else ""
+
+    return FOREIGN.sub(lambda match: f"({', '.join(letters(int(part)) for part in match[1].split(','))})", text)
 
 
 def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Message]:

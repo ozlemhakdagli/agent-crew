@@ -21,6 +21,13 @@ class Source:
     text: str
 
 
+def reference(source: dict) -> str:
+    """A source as one line of a text. Only a web address is of use to other readers."""
+    year = f" ({source['year']})" if source["year"] else ""
+    address = f" {source['url']}" if source["url"].startswith("http") else ""
+    return f"[{source['number']}] {source['title']}{year}.{address}"
+
+
 SearchFunction = Callable[[str], list[Source]]
 
 

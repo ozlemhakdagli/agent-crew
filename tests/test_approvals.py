@@ -110,3 +110,57 @@ def test_a_proposal_from_an_older_version_still_works(page):
     assert proposals(page)[0]["origin"] is None
     page.call("POST", f"/approvals/{item}", accept=True)
     assert [task["title"] for task in page.call("GET", "/tasks")] == ["Eski öneri"]
+
+
+def saved_text(page):
+    return page.call("GET", f"/library/{page.call('GET', '/library')[0]['id']}")["text"]
+
+
+def test_a_saved_draft_keeps_the_list_of_its_sources(page):
+    page.found = [PAIR, REVIEW]
+    _, item = draft(page, DRAFT, ("spyglass", "Bul"))
+    page.call("POST", f"/approvals/{item['id']}", accept=True)
+    assert saved_text(page) == f"{DRAFT}\n\n## Kaynaklar\n\n- [2] Code review (2014). https://example.org/review"
+
+
+def test_only_the_sources_left_after_an_edit_are_saved(page):
+    page.found = [PAIR, REVIEW]
+    _, item = draft(page, f"{DRAFT} Eşli çalışmak da işe yaradı [1].", ("spyglass", "Bul"))
+    edited = "# Not\n\nEşli çalışmak işe yaradı [1]. Bunu ben ekledim [9]."
+    page.call("POST", f"/approvals/{item['id']}", accept=True, text=edited)
+    assert saved_text(page) == f"{edited}\n\n## Kaynaklar\n\n- [1] Pair programming (2011). https://example.org/pair"
+
+
+def test_a_draft_without_sources_is_saved_as_it_is(page):
+    _, item = draft(page, "# Not\n\nMetin.")
+    page.call("POST", f"/approvals/{item['id']}", accept=True)
+    assert saved_text(page) == "# Not\n\nMetin."
+
+
+def test_the_users_own_document_is_named_without_an_address(page):
+    page.client.post("/api/library?name=plan.txt", content="Sürüm belgesi: 9 Mart.".encode())
+    page.model.answers["Write the requested text"] = "# Not\n\nSürüm 9 Mart'ta [1]."
+    page.model.plan = [{"agent": "quill", "task": "Write"}]
+    page.call("POST", "/chats/messages", 202, text="Write a note on the release", language="en")
+    page.wait()
+    item = proposals(page)[0]
+    page.call("POST", f"/approvals/{item['id']}", accept=True)
+    assert saved_text(page).endswith("\n\n## Sources\n\n- [1] plan.txt.")
+
+
+def test_the_numbers_inside_a_saved_draft_are_not_taken_for_new_sources(page):
+    page.found = [PAIR, REVIEW]
+    _, item = draft(page, DRAFT, ("spyglass", "Bul"))
+    page.call("POST", f"/approvals/{item['id']}", accept=True)
+    page.model.answers["Write search words"] = "incelemeler"
+    page.chat("Notta ne yazıyordu?", ("logbook", "Bak"))
+    material = page.model.asked("Do the task.")[-1]
+    assert "[1] Not.md" in material and "yüzde 60'ını buldu (b)." in material and "[2]" not in material
+
+
+def test_source_numbers_in_the_memory_are_not_taken_for_new_sources(page):
+    page.call("POST", "/memory", 201, text="İncelemeler işe yarıyor [2, 3]. Haftada bir yapılır.")
+    page.chat("Ne biliyoruz?", ("logbook", "Bak"))
+    page.chat("Selam")
+    for key in ("Do the task.", "Answer the user directly"):
+        assert "İncelemeler işe yarıyor. Haftada bir yapılır." in page.model.asked(key)[-1]

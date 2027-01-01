@@ -130,6 +130,13 @@ def test_a_meeting_goes_through_all_stages(page):
     assert "Değerlendirici: En zayıf nokta ölçüm." in text and "Drip irrigation" in text
 
 
+def test_the_minutes_name_a_document_of_the_user_without_an_address(page):
+    page.client.post("/api/library?name=plan.txt", content=b"Sulama belgesi.")
+    meeting = hold_meeting(page, topic="Sulama belgesi", members=["logbook", "lens"])
+    minutes = page.call("GET", f"/meetings/{meeting['id']}/docx").content
+    assert "[1] plan.txt." in [paragraph.text for paragraph in Document(BytesIO(minutes)).paragraphs]
+
+
 def test_a_decision_is_remembered_and_reaches_the_next_meeting(page):
     hold_meeting(page, topic="Su")
     item = page.call("GET", "/approvals")[0]

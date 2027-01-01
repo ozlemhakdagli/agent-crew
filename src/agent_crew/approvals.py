@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 
+from .checks import cited
 from .library import Library
 from .messages import AppError, Message
+from .sources import reference
 from .store import Store
 
 
@@ -44,6 +46,15 @@ def propose(store: Store, run_id: str, proposals: list[dict]) -> list[str]:
     return ids
 
 
+def _with_sources(item: dict) -> str:
+    """The draft and a list of the sources that it still names after the user's changes."""
+    named = [reference(source) for source in item.get("sources", []) if source["number"] in cited(item["text"])]
+    if not named:
+        return item["text"]
+    title = "Kaynaklar" if item["language"] == "tr" else "Sources"
+    return "\n".join([item["text"].rstrip(), "", f"## {title}", "", *(f"- {line}" for line in named)])
+
+
 def decide(store: Store, library: Library, approval_id: str, accept: bool, changes: dict) -> dict:
     """Only a yes creates the task or saves the document. A decision is remembered either way."""
     with store.exclusive():
@@ -55,7 +66,7 @@ def decide(store: Store, library: Library, approval_id: str, accept: bool, chang
             store.add("task", title=item["title"], due=item["due"], owner=item["owner"], state="open", result=None)
         if accept and item["kind"] == "document":
             name = re.sub(r'[\\/:*?"<>|]+', " ", item["title"]).strip()[:120] or "document"
-            library.add(f"{name}.md", item["text"].encode())
+            library.add(f"{name}.md", _with_sources(item).encode())
         if item["kind"] == "decision":
             answer = Message("approved_note" if accept else "rejected_note", title=item["title"])
             store.add("memory", text=answer.both()[item.get("language", "tr")])
