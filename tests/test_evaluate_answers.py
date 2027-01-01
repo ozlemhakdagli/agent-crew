@@ -12,6 +12,7 @@ from agent_crew.evaluate_answers import (
     interval,
     measure,
     one_agent,
+    share,
 )
 
 FOLDER = Path(__file__).parent.parent / "evaluation"
@@ -56,6 +57,11 @@ def test_saying_that_the_documents_do_not_answer(text, admits):
 def test_the_range_is_wide_for_few_questions():
     low, high = interval(23, 24)
     assert (round(low, 2), round(high, 2)) == (0.80, 0.99)
+
+
+def test_asking_the_same_again_does_not_make_the_range_narrower():
+    assert share("Right", 23, 24) == "Right: 23/24 = 96% (95% range 80% to 99%)"
+    assert share("Right", 46, 48, rounds=2) == "Right: 46/48 = 96% (95% range 80% to 99%)"
 
 
 def test_the_whole_crew_answers_and_code_counts_the_facts(tmp_path):

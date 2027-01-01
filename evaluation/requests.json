@@ -1,98 +1,716 @@
 [
  {
   "request": "Merhaba, nasılsın?",
-  "agent": null
+  "language": "tr",
+  "agents": []
  },
  {
   "request": "Bugün hangi işlerim var?",
-  "agent": null
+  "language": "tr",
+  "agents": []
  },
  {
   "request": "Bu ekipte kimler var, ne işe yarıyorsunuz?",
-  "agent": null
+  "language": "tr",
+  "agents": []
  },
  {
   "request": "Sence sabah mı akşam mı çalışmak daha verimli?",
-  "agent": null
+  "language": "tr",
+  "agents": []
  },
  {
   "request": "Teşekkürler, bu kadar yeter.",
-  "agent": null
+  "language": "tr",
+  "agents": []
  },
  {
   "request": "Damla sulamanın su tasarrufu üzerine akademik çalışmalar ne diyor?",
-  "agent": "spyglass"
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ]
  },
  {
   "request": "Uzaktan çalışmanın verimliliğe etkisi hakkında makale bul.",
-  "agent": "spyglass"
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ]
  },
  {
   "request": "Kahvenin uyku üzerindeki etkisini araştır, kaynak göster.",
-  "agent": "spyglass"
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ]
  },
  {
   "request": "Find studies on retrieval augmented generation evaluation.",
-  "agent": "spyglass"
+  "language": "en",
+  "agents": [
+   "spyglass"
+  ]
  },
  {
   "request": "Küçük dil modelleri büyüklerin yerini alabilir mi? Literatüre bak.",
-  "agent": "spyglass"
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ]
  },
  {
   "request": "Yüklediğim sözleşmede teslim tarihi ne yazıyor?",
-  "agent": "logbook"
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ]
  },
  {
   "request": "Belgelerimde bütçeyle ilgili ne var?",
-  "agent": "logbook"
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ]
  },
  {
   "request": "What did we decide about the budget earlier?",
-  "agent": "logbook"
+  "language": "en",
+  "agents": [
+   "logbook"
+  ]
  },
  {
   "request": "Notlarımda sera projesiyle ilgili neler var?",
-  "agent": "logbook"
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ]
  },
  {
   "request": "Müşteriye toplantının ertelendiğini bildiren kısa bir e-posta yaz.",
-  "agent": "quill"
+  "language": "tr",
+  "agents": [
+   "quill"
+  ]
  },
  {
   "request": "Ekip için bir sayfalık yaz izni duyurusu hazırla.",
-  "agent": "quill"
+  "language": "tr",
+  "agents": [
+   "quill"
+  ]
  },
  {
   "request": "Write a short announcement about the new office hours.",
-  "agent": "quill"
+  "language": "en",
+  "agents": [
+   "quill"
+  ]
  },
  {
   "request": "Bu ay yaptıklarımızı anlatan kısa bir rapor yaz.",
-  "agent": "quill"
+  "language": "tr",
+  "agents": [
+   "quill"
+  ]
  },
  {
   "request": "Yeni web sitesini yayına almak için adımları ve tarihleri çıkar.",
-  "agent": "almanac"
+  "language": "tr",
+  "agents": [
+   "almanac"
+  ]
  },
  {
   "request": "Taşınma işini görevlere böl.",
-  "agent": "almanac"
+  "language": "tr",
+  "agents": [
+   "almanac"
+  ]
  },
  {
   "request": "Plan the steps for a small workshop next month.",
-  "agent": "almanac"
+  "language": "en",
+  "agents": [
+   "almanac"
+  ]
  },
  {
   "request": "3 kişi 4 ay çalışırsa, kişi başı aylık 45.000 TL ile toplam maliyet ne olur?",
-  "agent": "divider"
+  "language": "tr",
+  "agents": [
+   "divider"
+  ]
  },
  {
   "request": "850.000 TL bütçenin yüzde 20'si ne kadar eder?",
-  "agent": "divider"
+  "language": "tr",
+  "agents": [
+   "divider"
+  ]
  },
  {
   "request": "If a task takes 6 hours and we have 14 of them, how many 8-hour days is that?",
-  "agent": "divider"
+  "language": "en",
+  "agents": [
+   "divider"
+  ]
+ },
+ {
+  "request": "Günaydın! Bugün biraz yorgunum.",
+  "language": "tr",
+  "agents": []
+ },
+ {
+  "request": "Gecikmiş işim var mı?",
+  "language": "tr",
+  "agents": [],
+  "held_out": true
+ },
+ {
+  "request": "Bu hafta bitirmem gerekenler neler?",
+  "language": "tr",
+  "agents": []
+ },
+ {
+  "request": "Yarın Ankara'da hava nasıl olacak?",
+  "language": "tr",
+  "agents": [],
+  "held_out": true
+ },
+ {
+  "request": "Euro bugün kaç lira?",
+  "language": "tr",
+  "agents": []
+ },
+ {
+  "request": "Sen hangi modelsin, yazdıklarım dışarı gidiyor mu?",
+  "language": "tr",
+  "agents": [],
+  "held_out": true
+ },
+ {
+  "request": "Toplantıya kimleri çağırmalıyım, hangi ajan ne yapıyor?",
+  "language": "tr",
+  "agents": []
+ },
+ {
+  "request": "Hi there, are you around?",
+  "language": "en",
+  "agents": [],
+  "held_out": true
+ },
+ {
+  "request": "Which of my tasks is due first?",
+  "language": "en",
+  "agents": []
+ },
+ {
+  "request": "Who won the match last night?",
+  "language": "en",
+  "agents": [],
+  "held_out": true
+ },
+ {
+  "request": "Can you book a flight for me?",
+  "language": "en",
+  "agents": []
+ },
+ {
+  "request": "What can you not do?",
+  "language": "en",
+  "agents": [],
+  "held_out": true
+ },
+ {
+  "request": "Do you think I should take a short break now or finish first?",
+  "language": "en",
+  "agents": []
+ },
+ {
+  "request": "Ekran süresinin çocuklarda dikkat üzerindeki etkisine dair bilimsel kanıt var mı?",
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ]
+ },
+ {
+  "request": "D vitamini takviyesi gerçekten işe yarıyor mu? Hakemli yayınlara dayanarak anlat.",
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Açık ofisler ekip içi iletişimi artırıyor mu, bu konuda yapılmış çalışmalar var mı?",
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ]
+ },
+ {
+  "request": "Depremde ahşap yapıların davranışıyla ilgili son yıllarda neler yayımlanmış?",
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Aralıklı tekrarın kelime öğrenmeye katkısını gösteren deneyleri bul.",
+  "language": "tr",
+  "agents": [
+   "spyglass"
+  ]
+ },
+ {
+  "request": "Is there any evidence that standing desks reduce back pain?",
+  "language": "en",
+  "agents": [
+   "spyglass"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "What does the literature say about four-day work weeks?",
+  "language": "en",
+  "agents": [
+   "spyglass"
+  ]
+ },
+ {
+  "request": "I need three peer-reviewed sources on microplastics in drinking water.",
+  "language": "en",
+  "agents": [
+   "spyglass"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Have researchers compared code review with pair programming?",
+  "language": "en",
+  "agents": [
+   "spyglass"
+  ]
+ },
+ {
+  "request": "Look for meta-analyses about mindfulness and stress.",
+  "language": "en",
+  "agents": [
+   "spyglass"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "How is the 2027 budget split, and how much is not assigned yet?",
+  "language": "en",
+  "agents": [
+   "logbook"
+  ]
+ },
+ {
+  "request": "Who has to approve a change of the release date?",
+  "language": "en",
+  "agents": [
+   "logbook"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Which operating systems will 4.2 run on?",
+  "language": "en",
+  "agents": [
+   "logbook"
+  ]
+ },
+ {
+  "request": "When does the signing certificate expire?",
+  "language": "en",
+  "agents": [
+   "logbook"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "What does the handbook say about remote sessions?",
+  "language": "en",
+  "agents": [
+   "logbook"
+  ]
+ },
+ {
+  "request": "How much money do the servers get this year?",
+  "language": "en",
+  "agents": [
+   "logbook"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Destek hattı cumartesi günleri açık mı?",
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ]
+ },
+ {
+  "request": "Kuzey Güvenlik'in yapacağı test kaç saat sürecek?",
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Lisans ücreti en geç kaç gün içinde tamamen iade ediliyor?",
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ]
+ },
+ {
+  "request": "Geçen toplantıda web sitesiyle ilgili ne konuşulmuştu?",
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Daha önce sana not ettirdiğim tedarikçinin adı neydi?",
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ]
+ },
+ {
+  "request": "4.2 sürümünde neler yeni?",
+  "language": "tr",
+  "agents": [
+   "logbook"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Ev sahibime kombi arızasını bildiren kibar bir mesaj hazırla.",
+  "language": "tr",
+  "agents": [
+   "quill"
+  ]
+ },
+ {
+  "request": "LinkedIn için yeni işe başladığımı duyuran kısa bir paylaşım yaz.",
+  "language": "tr",
+  "agents": [
+   "quill"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Doğum günü davetiyesi metni lazım, samimi olsun.",
+  "language": "tr",
+  "agents": [
+   "quill"
+  ]
+ },
+ {
+  "request": "Geciken ödeme için müşteriye nazik bir hatırlatma yazar mısın?",
+  "language": "tr",
+  "agents": [
+   "quill"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Staj başvurusu için yarım sayfalık bir ön yazı taslağı çıkar.",
+  "language": "tr",
+  "agents": [
+   "quill"
+  ]
+ },
+ {
+  "request": "Draft a reply to a customer who is angry about a late delivery.",
+  "language": "en",
+  "agents": [
+   "quill"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "I need a two-sentence out-of-office message.",
+  "language": "en",
+  "agents": [
+   "quill"
+  ]
+ },
+ {
+  "request": "Write a product description for a handmade wooden lamp.",
+  "language": "en",
+  "agents": [
+   "quill"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Turn these points into a short thank-you note: great talk, many questions, see you next year.",
+  "language": "en",
+  "agents": [
+   "quill"
+  ]
+ },
+ {
+  "request": "Can you put together a one-page proposal for a book club at work?",
+  "language": "en",
+  "agents": [
+   "quill"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Üç hafta sonraki sınava nasıl hazırlanayım, adım adım planla.",
+  "language": "tr",
+  "agents": [
+   "almanac"
+  ]
+ },
+ {
+  "request": "Evin boyasını yenilemek istiyorum, yapılacakları sıraya koy.",
+  "language": "tr",
+  "agents": [
+   "almanac"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Blog açma işini küçük görevlere ayır, her birine tarih ver.",
+  "language": "tr",
+  "agents": [
+   "almanac"
+  ]
+ },
+ {
+  "request": "Yeni gelen çalışanın ilk haftası için yapılacaklar listesi oluştur.",
+  "language": "tr",
+  "agents": [
+   "almanac"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Tez teslimine kadar ne zaman ne yapmam gerektiğini çıkar.",
+  "language": "tr",
+  "agents": [
+   "almanac"
+  ]
+ },
+ {
+  "request": "Break the launch of our newsletter into tasks with deadlines.",
+  "language": "en",
+  "agents": [
+   "almanac"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "I want to learn basic Spanish by June. Give me a schedule.",
+  "language": "en",
+  "agents": [
+   "almanac"
+  ]
+ },
+ {
+  "request": "What steps do I need to take to organise a charity run?",
+  "language": "en",
+  "agents": [
+   "almanac"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Make a to-do list for moving the team to a new chat tool.",
+  "language": "en",
+  "agents": [
+   "almanac"
+  ]
+ },
+ {
+  "request": "Aylık 1.850 TL'lik abonelik yıllık ne tutar?",
+  "language": "tr",
+  "agents": [
+   "divider"
+  ]
+ },
+ {
+  "request": "12.400 TL'ye yüzde 18 indirim uygulanırsa ne öderim?",
+  "language": "tr",
+  "agents": [
+   "divider"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "14 Mart ile 2 Mayıs arasında kaç gün var?",
+  "language": "tr",
+  "agents": [
+   "divider"
+  ]
+ },
+ {
+  "request": "Destek ekibinin bütçesi geliştirmeninkinin yüzde kaçı?",
+  "language": "tr",
+  "agents": [
+   "divider"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Sürümün çıkmasına kaç gün kaldı?",
+  "language": "tr",
+  "agents": [
+   "divider"
+  ]
+ },
+ {
+  "request": "Split a bill of 236.50 between 4 people with a 10% tip.",
+  "language": "en",
+  "agents": [
+   "divider"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "How much would 15 corporate licences cost after the price change?",
+  "language": "en",
+  "agents": [
+   "divider"
+  ]
+ },
+ {
+  "request": "If I save 350 a month, how many months until I have 5,000?",
+  "language": "en",
+  "agents": [
+   "divider"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "What is 7.5% of 18,200?",
+  "language": "en",
+  "agents": [
+   "divider"
+  ]
+ },
+ {
+  "request": "How many days does the test group have between the first release candidate and the public release?",
+  "language": "en",
+  "agents": [
+   "divider"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Uzaktan çalışma üzerine araştırmaları bul ve yöneticim için bir sayfalık özet yaz.",
+  "language": "tr",
+  "agents": [
+   "spyglass",
+   "quill"
+  ]
+ },
+ {
+  "request": "Sürüm planındaki tarihlere bakarak bana yapılacaklar listesi çıkar.",
+  "language": "tr",
+  "agents": [
+   "logbook",
+   "almanac"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Yeni fiyatla 60 kullanıcının yıllık ücretini hesapla ve müşteriye bunu bildiren bir e-posta yaz.",
+  "language": "tr",
+  "agents": [
+   "divider",
+   "quill"
+  ]
+ },
+ {
+  "request": "Mahalle şenliğini planla, bir de afiş metni yaz.",
+  "language": "tr",
+  "agents": [
+   "almanac",
+   "quill"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Uyku düzeni hakkında bilimsel yayınlara bak, sonra bana iki haftalık bir uyku planı çıkar.",
+  "language": "tr",
+  "agents": [
+   "spyglass",
+   "almanac"
+  ]
+ },
+ {
+  "request": "El kitabımızdaki cevap süreleri araştırmalardaki önerilerle uyuşuyor mu?",
+  "language": "tr",
+  "agents": [
+   "spyglass",
+   "logbook"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Search for papers on onboarding and draft a short guide for new colleagues from them.",
+  "language": "en",
+  "agents": [
+   "spyglass",
+   "quill"
+  ]
+ },
+ {
+  "request": "Work out what 3 trainers for 2 days at 480 a day cost, and write a request for that budget.",
+  "language": "en",
+  "agents": [
+   "divider",
+   "quill"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Plan a two-day offsite and write the invitation for the team.",
+  "language": "en",
+  "agents": [
+   "almanac",
+   "quill"
+  ]
+ },
+ {
+  "request": "Look up who is responsible for the server move and turn that work into tasks.",
+  "language": "en",
+  "agents": [
+   "logbook",
+   "almanac"
+  ],
+  "held_out": true
+ },
+ {
+  "request": "Find studies on exam stress, make a four-week study plan, and write a note to my tutor about it.",
+  "language": "en",
+  "agents": [
+   "spyglass",
+   "almanac",
+   "quill"
+  ]
+ },
+ {
+  "request": "Does the research support our refund rules, and what do those rules say exactly?",
+  "language": "en",
+  "agents": [
+   "spyglass",
+   "logbook"
+  ],
+  "held_out": true
  }
 ]

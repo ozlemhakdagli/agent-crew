@@ -55,7 +55,7 @@ def admits_gap(text: str) -> bool:
     return bool(GAP.search(_plain(text)))
 
 
-def interval(right: int, count: int) -> tuple[float, float]:
+def interval(right: float, count: int) -> tuple[float, float]:
     """Wilson's 95% range: what the true share could be after so few questions."""
     z, share = 1.96, right / count
     middle = share + z * z / (2 * count)
@@ -135,8 +135,13 @@ def measure(cases: list[dict], documents: dict[str, str], model, folder: Path, r
     return rows
 
 
-def _share(name: str, right: int, count: int) -> str:
-    low, high = interval(right, count)
+def read_documents() -> dict[str, str]:
+    return {path.name: path.read_text(encoding="utf-8") for path in sorted((FOLDER / "documents").glob("*.md"))}
+
+
+def share(name: str, right: int, count: int, rounds: int = 1) -> str:
+    """Asking the same again says more about these questions, but nothing about others: the range stays as wide."""
+    low, high = interval(right / rounds, count // rounds)
     return f"{name}: {right}/{count} = {right / count:.0%} (95% range {low:.0%} to {high:.0%})"
 
 
@@ -145,10 +150,9 @@ def main() -> None:
     way = next((word for word in sys.argv[1:] if word in WAYS), "crew")
     rounds = next((int(word) for word in sys.argv[1:] if word.isdigit()), 1)
     cases = json.loads((FOLDER / "answers.json").read_text(encoding="utf-8")) * rounds
-    documents = {path.name: path.read_text(encoding="utf-8") for path in sorted((FOLDER / "documents").glob("*.md"))}
     with tempfile.TemporaryDirectory() as folder:
         try:
-            rows = measure(cases, documents, HttpChatModel(load_settings()), Path(folder), WAYS[way])
+            rows = measure(cases, read_documents(), HttpChatModel(load_settings()), Path(folder), WAYS[way])
         except AppError as error:
             sys.exit(error.message.en)
     for row in rows:
@@ -160,12 +164,14 @@ def main() -> None:
     steps = [row for row in rows if row.get("steps")]
     open_ones = [row for row in rows if not row["facts"]]
     print()
-    print(_share("Complete answers", sum(not row["missing"] for row in asked), len(asked)))
+    print(share("Complete answers", sum(not row["missing"] for row in asked), len(asked), rounds))
     print(f"Facts found: {sum(row['found'] for row in asked)}/{sum(len(row['facts']) for row in asked)}")
-    print(_share("Says that the documents do not answer", sum(row["admits"] for row in open_ones), len(open_ones)))
-    print(_share("Right results that need more than looking up", sum(not row["missing"] for row in steps), len(steps)))
+    right = sum(row["admits"] for row in open_ones)
+    print(share("Says that the documents do not answer", right, len(open_ones), rounds))
+    right = sum(not row["missing"] for row in steps)
+    print(share("Right results that need more than looking up", right, len(steps), rounds))
     if (changed := changed_numbers(asked))[1]:
-        print(_share("Wrong numbers that the auditor notices", *changed))
+        print(share("Wrong numbers that the auditor notices", *changed))
     seconds, calls = (sum(row[key] for row in rows) / len(rows) for key in ("seconds", "calls"))
     print(f"Average: {seconds:.1f} s, {calls:.1f} calls")
     results = FOLDER / "results"  # not committed

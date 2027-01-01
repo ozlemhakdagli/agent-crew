@@ -77,7 +77,7 @@ def plan_steps(desk: Desk, material: str) -> list[dict]:
     crew = "\n".join(f"- {agent}: {USES[agent]}" for agent in available)
     if "logbook" in available and (names := desk.document_names()):
         crew += f"\nDocuments that logbook can read: {names}. Give it every question they may answer, but "
-        crew += "never about the user's tasks and due dates."
+        crew += "never about the user's tasks and due dates, nor about this crew."
     steps = []
     for item in parse_objects(desk.ask("compass", PLAN % crew, material)):
         agent, task = find_agent(item.get("agent")), str(item.get("task") or "").strip()
