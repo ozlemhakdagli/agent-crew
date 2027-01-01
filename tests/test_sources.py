@@ -26,7 +26,23 @@ def test_the_abstract_is_put_back_in_order_and_papers_without_one_are_left_out()
     seen = []
     found = search(body={"results": [WORK, {"id": "W2", "title": "No abstract"}]}, seen=seen, api_key="k")
     assert [(source.url, source.text) for source in found] == [("https://doi.org/10.1/x", "Review finds bugs")]
-    assert seen[0].url.params["search"] == "code review" and seen[0].headers["Authorization"] == "Bearer k"
+    assert seen[0].headers["Authorization"] == "Bearer k"
+
+
+def test_the_search_goes_by_meaning_and_asks_only_for_papers_with_an_abstract():
+    seen = []
+    search(body={"results": []}, seen=seen)
+    asked = dict(seen[0].url.params)
+    assert asked == {"search.semantic": "code review", "filter": "has_abstract:true", "per_page": "5"}
+
+
+def test_a_long_abstract_keeps_its_conclusion():
+    words = ["Aim:", *["filler"] * 600, "Conclusion:", "no", "effect."]
+    work = {**WORK, "abstract_inverted_index": {}}
+    for place, word in enumerate(words):
+        work["abstract_inverted_index"].setdefault(word, []).append(place)
+    text = search(body={"results": [work]})[0].text
+    assert text.startswith("Aim: filler") and text.endswith("filler Conclusion: no effect.") and len(text) < 1850
 
 
 @pytest.mark.parametrize(("status", "body", "words"), [(429, {}, "limit"), (500, {}, "500"), (200, {}, "KeyError")])

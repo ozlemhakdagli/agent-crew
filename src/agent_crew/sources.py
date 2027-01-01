@@ -27,7 +27,11 @@ SearchFunction = Callable[[str], list[Source]]
 def _abstract(inverted_index: dict[str, list[int]] | None) -> str:
     """OpenAlex stores abstracts as word -> positions; put the words back in order."""
     positions = sorted((position, word) for word, places in (inverted_index or {}).items() for position in places)
-    return " ".join(word for _, word in positions)[:MAX_ABSTRACT_CHARS]
+    text = " ".join(word for _, word in positions)
+    if len(text) <= MAX_ABSTRACT_CHARS:
+        return text
+    start = MAX_ABSTRACT_CHARS // 3
+    return f"{text[:start]} … {text[start - MAX_ABSTRACT_CHARS :]}"  # the results and conclusions come last
 
 
 def _read_works(works: list[dict]) -> list[Source]:
@@ -44,9 +48,11 @@ def search_openalex(
     query: str, limit: int = 5, transport: httpx.BaseTransport | None = None, api_key: str = ""
 ) -> list[Source]:
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    # By meaning: the search by words wants every word of the query in the paper, so it misses the best known ones.
+    params = {"search.semantic": query, "filter": "has_abstract:true", "per_page": limit}
     try:
         with httpx.Client(timeout=30, transport=transport) as client:
-            response = client.get(OPENALEX_URL, params={"search": query, "per-page": limit}, headers=headers)
+            response = client.get(OPENALEX_URL, params=params, headers=headers)
             response.raise_for_status()
             return _read_works(response.json()["results"])
     except httpx.HTTPStatusError as error:
