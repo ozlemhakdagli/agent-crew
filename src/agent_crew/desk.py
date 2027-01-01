@@ -18,6 +18,7 @@ from .checks import (
     loose_inputs,
     plain_thousands,
     repeats_result,
+    show_day,
     show_number,
     without_citations,
 )
@@ -327,9 +328,10 @@ class Desk:
             '[{"label": "rent for 3 months", "expression": "3 * 1250", "unit": "TL"}]. In "expression" use only '
             "numbers with a decimal point, + - * / and brackets. Write a percentage as a fraction: 20% is 0.20. When "
             "the answer itself is a percentage, multiply by 100. For the days between two dates subtract them, the "
-            'later one first: "2026-12-24 - 2026-11-30". For the hours from one time of the day to another write '
-            'hours(start, end) in 24-hour form: "hours(22:30, 01:45)" is 3.25 hours. Never guess a number: answer [] '
-            f"when one is missing. Today is {date.today()}."
+            'later one first: "2026-12-24 - 2026-11-30". For the date some time before or after another one write that '
+            f'time with its unit: "2026-12-24 - 6 {self.words("hafta", "weeks")}". For the hours from one time of the '
+            'day to another write hours(start, end) in 24-hour form: "hours(22:30, 01:45)" is 3.25 hours. Never guess '
+            f"a number: answer [] when one is missing. Today is {date.today()}."
         )
         lines, supported = [], True
         for item in parse_objects(self.ask("divider", ask, self._material(task, before, sources)))[:8]:
@@ -342,10 +344,13 @@ class Desk:
                 value = calculate(expression)
             except ValueError:
                 continue
-            share = "/" in expression and abs(value) <= 1 and not TIMES_100.search(expression)
-            if share and re.match("%|percent|yüzde", unit.lower()):
-                expression, value = f"({expression}) * 100", value * 100  # the model left it as a fraction
-            result = show_number(value, self.language)
+            if isinstance(value, date):
+                result, unit = show_day(value, self.language), ""
+            else:
+                share = "/" in expression and abs(value) <= 1 and not TIMES_100.search(expression)
+                if share and re.match("%|percent|yüzde", unit.lower()):
+                    expression, value = f"({expression}) * 100", value * 100  # the model left it as a fraction
+                result = show_number(value, self.language)
             lines.append(f"- {item.get('label') or ''}: {expression} = **{result}**{' ' + unit if unit else ''}")
             # A result is only as good as its inputs: made-up amounts stay unsupported and the audit names them.
             if loose_inputs(expression, self.evidence()):

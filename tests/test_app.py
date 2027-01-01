@@ -407,6 +407,21 @@ def test_made_up_dates_are_replaced_by_those_in_the_documents(page):
     assert "**29** gün" in reply["text"] and reply["warnings"] == []
 
 
+@pytest.mark.parametrize(
+    ("words", "shown"),
+    [("Son gün 19 Mayıs 2027 [1].", "Son gün 19 Mayıs 2027 [1].\n\n"), ("Son gün 15 Mayıs [1].", "")],
+)
+def test_a_date_before_one_in_the_documents_is_found_by_code(page, words, shown):
+    page.client.post("/api/library?name=not.txt", content="Eski sürüm 30 Haziran 2027'de kapanıyor.".encode())
+    sums = [{"label": "Son gün", "expression": "2027-06-30 - 6 hafta", "unit": "tarih"}]
+    page.model.answers["Set up the sums"] = ["[]", json.dumps(sums)]
+    page.model.answers["Write search words"] = "eski sürüm old version"
+    page.model.answers["Do the task."] = words
+    reply = page.chat("Eski sürüm kapanmadan 6 hafta önce hangi gün?", ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == f"{shown}- Son gün: 2027-06-30 - 6 hafta = **2027-05-19 (Çarşamba)**"
+    assert reply["warnings"] == []
+
+
 def test_the_documents_are_left_alone_when_the_request_has_the_numbers(page):
     page.client.post("/api/library?name=not.txt", content=b"Bir tente 4200 TL.")
     page.model.answers["Set up the sums"] = '[{"label": "Tente", "expression": "2 * 5000", "unit": "TL"}]'

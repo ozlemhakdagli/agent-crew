@@ -6,7 +6,8 @@ import ast
 import math
 import operator
 import re
-from datetime import date
+from calendar import monthrange
+from datetime import date, timedelta
 
 from .messages import Message
 
@@ -26,7 +27,11 @@ MONTHS = (
     "november|kasım",
     "december|aralık",
 )
+WEEKDAYS = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")  # Python knows the English ones
 ISO_DATE = re.compile(r"""["']?\b(\d{4}-\d{2}-\d{2})\b["']?""")
+UNITS = {"day": (0, 1), "week": (0, 7), "month": (1, 0), "year": (12, 0)}  # in months and days
+UNITS |= {"gün": UNITS["day"], "hafta": UNITS["week"], "ay": UNITS["month"], "yıl": UNITS["year"]}
+MOVED_DATE = re.compile(rf"{ISO_DATE.pattern}\s*([-+])\s*(\d{{1,4}})\s*({'|'.join(UNITS)})s?\b")
 CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\b")  # 08:30 is written 08.30 in Turkish
 PM = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*p\.?m\b", re.IGNORECASE)
 TIME = r"""["']?\b([01]?\d|2[0-3]):([0-5]\d)\b["']?"""
@@ -151,8 +156,11 @@ def _hours(match: re.Match) -> str:
 
 
 def repeats_result(text: str, sums: str) -> bool:
-    """Whether the text names at least one result of the sums, which are written as = **4**."""
-    named = _known(CITATION.sub("", text))
+    """Whether the text names at least one result of the sums, which are written as = **4** or = **2027-05-19 (…)**."""
+    text = CITATION.sub("", text)
+    if any(_names_day(text, day) for day in re.findall(r"= \*\*(\d{4}-\d{2}-\d{2})", sums)):
+        return True
+    named = _known(text)
     return any(_forms(number) & named for number in re.findall(rf"= \*\*-?({NUMBER.pattern})\*\*", sums))
 
 
@@ -189,10 +197,19 @@ def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Me
     return problems
 
 
-def calculate(expression: str) -> float:
+def _move(match: re.Match) -> str:
+    """The date so many days, weeks, months or years away. In a shorter month it is the last day."""
+    start, count = date.fromisoformat(match[1]), int(match[2] + match[3])
+    months, days = (part * count for part in UNITS[match[4]])
+    year, month = divmod(start.year * 12 + start.month - 1 + months, 12)
+    last = monthrange(year, month + 1)[1]
+    return str(date(year, month + 1, min(start.day, last)) + timedelta(days=days))
+
+
+def calculate(expression: str) -> float | date:
     """Only numbers, + - * / and brackets; a date minus a date gives days, a time minus a time gives hours.
 
-    Anything else is a ValueError.
+    2027-06-30 - 6 weeks gives a date. Anything else is a ValueError.
     """
 
     def value(node: ast.AST) -> float | date:
@@ -212,13 +229,20 @@ def calculate(expression: str) -> float:
     if len(expression) > 300:
         raise ValueError("too long")
     try:
-        plain = re.sub(rf"{TIME}(?:\s*-\s*{TIME})?", _hours, ISO_DATE.sub(r'"\1"', expression.strip()))
+        moved = expression.strip()
+        while MOVED_DATE.search(moved):  # once for each part of "+ 1 month + 1 day"
+            moved = MOVED_DATE.sub(_move, moved)
+        plain = re.sub(rf"{TIME}(?:\s*-\s*{TIME})?", _hours, ISO_DATE.sub(r'"\1"', moved))
         result = value(ast.parse(plain, mode="eval").body)
     except (SyntaxError, TypeError, ZeroDivisionError, OverflowError, RecursionError, MemoryError) as error:
         raise ValueError("not a sum") from error
-    if isinstance(result, date):
+    if isinstance(result, date) and moved == expression.strip():
         raise ValueError("not a sum")
     return result
+
+
+def show_day(day: date, language: str) -> str:
+    return f"{day} ({WEEKDAYS[day.weekday()]})" if language == "tr" else f"{day} ({day:%A})"
 
 
 def show_number(value: float, language: str) -> str:

@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from agent_crew.checks import (
@@ -7,6 +9,7 @@ from agent_crew.checks import (
     lettered,
     loose_inputs,
     plain_thousands,
+    show_day,
     show_number,
     unsupported,
     without_citations,
@@ -32,16 +35,49 @@ def test_anything_but_a_plain_sum_is_refused(text):
         ("2026-11-30 - 2026-12-24", -24),
         ("'2028-03-01' - '2028-02-28'", 2),  # a leap year
         ("(2026-12-24 - 2026-12-10) / 7", 2),
+        ("(2027-06-30 - 6 weeks) - 2027-01-20", 119),
     ],
 )
 def test_days_between_dates_are_counted_by_code(text, days):
     assert calculate(text) == days
 
 
-@pytest.mark.parametrize("text", ["2026-10-12", "2026-12-24 + 2026-11-30", "2026-12-24 * 2", "2026-02-30 - 2026-02-01"])
-def test_dates_can_only_be_subtracted(text):
+@pytest.mark.parametrize(
+    ("text", "day"),
+    [
+        ("2027-06-30 - 6 weeks", date(2027, 5, 19)),
+        ("'2027-01-20' + 45 days", date(2027, 3, 6)),
+        ("2026-12-01 + 3 ay", date(2027, 3, 1)),
+        ("2027-01-31 + 1 month", date(2027, 2, 28)),  # a shorter month
+        ("2028-02-29 - 1 yıl", date(2027, 2, 28)),
+        ("(2027-01-31 + 2 ay + 1 gün)", date(2027, 4, 1)),
+    ],
+)
+def test_a_date_some_time_before_or_after_another_is_found_by_code(text, day):
+    assert calculate(text) == day
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2026-10-12",
+        "2026-12-24 + 2026-11-30",
+        "2026-12-24 * 2",
+        "2026-02-30 - 2026-02-01",
+        "2026-02-30 + 1 week",
+        "2026-12-24 + 9999 years",
+        "9999-12-24 + 2 weeks",
+        "2026-12-24 + 2 weeks * 2",
+    ],
+)
+def test_what_makes_no_sense_with_dates_is_refused(text):
     with pytest.raises(ValueError):
         calculate(text)
+
+
+def test_a_date_is_shown_with_its_day_of_the_week():
+    assert show_day(date(2027, 5, 19), "tr") == "2027-05-19 (Çarşamba)"
+    assert show_day(date(2027, 5, 23), "en") == "2027-05-23 (Sunday)"
 
 
 @pytest.mark.parametrize(
