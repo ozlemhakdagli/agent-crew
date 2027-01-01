@@ -343,6 +343,27 @@ def test_the_analyst_takes_missing_numbers_from_the_documents(page):
     assert "240 metrekare" not in first and "240 metrekare" in second
 
 
+def test_a_sum_from_the_documents_is_put_into_words_with_its_source(page):
+    page.client.post("/api/library?name=not.txt", content="Sera 240 metrekare, bahçe 960 metrekare.".encode())
+    page.model.answers["Set up the sums"] = ["[]", '[{"label": "Oran", "expression": "960 / 240", "unit": "kat"}]']
+    page.model.answers["Write search words"] = "sera bahçe greenhouse garden"
+    page.model.answers["Do the task."] = "Bahçe 960 metrekaredir [1]. Seranın 4 katıdır [Worked out by code]."
+    reply = page.chat("Bahçe seranın kaç katı?", ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == "Bahçe 960 metrekaredir [1]. Seranın 4 katıdır.\n\n- Oran: 960 / 240 = **4** kat"
+    [material] = page.model.asked("Do the task.")
+    assert "240 metrekare" in material and "960 / 240 = **4** kat" in material
+
+
+@pytest.mark.parametrize("words", ["Bahçe seranın 14 katıdır [1].", "Bahçe 960 metrekaredir [1].", "Oran var [4]."])
+def test_words_that_do_not_agree_with_the_sum_are_left_out(page, words):
+    page.client.post("/api/library?name=not.txt", content="Sera 240 metrekare, bahçe 960 metrekare.".encode())
+    page.model.answers["Set up the sums"] = ["[]", '[{"label": "Oran", "expression": "960 / 240", "unit": "kat"}]']
+    page.model.answers["Write search words"] = "sera bahçe greenhouse garden"
+    page.model.answers["Do the task."] = words
+    reply = page.chat("Bahçe seranın kaç katı?", ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == "- Oran: 960 / 240 = **4** kat" and reply["warnings"] == []
+
+
 def test_made_up_amounts_are_replaced_by_those_in_the_documents(page):
     page.client.post("/api/library?name=not.txt", content=b"Bir tente 4200 TL.")
     page.model.answers["Set up the sums"] = [

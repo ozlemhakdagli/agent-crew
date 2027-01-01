@@ -110,6 +110,12 @@ def plain_thousands(expression: str, text: str, language: str) -> str:
     return re.sub(r"(?<![\d.])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])", plain, expression)
 
 
+def repeats_result(text: str, sums: str) -> bool:
+    """Whether the text names at least one result of the sums, which are written as = **4**."""
+    named = _known(CITATION.sub("", text))
+    return any(_forms(number) & named for number in re.findall(rf"= \*\*-?({NUMBER.pattern})\*\*", sums))
+
+
 def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Message]:
     problems = []
     cited = [int(number) for group in CITATION.findall(text) for number in group.split(",")]

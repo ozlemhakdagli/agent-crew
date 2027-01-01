@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .checks import TIMES_100, audit, calculate, loose_inputs, plain_thousands, show_number
+from .checks import TIMES_100, audit, calculate, loose_inputs, plain_thousands, repeats_result, show_number
 from .crew import CREW, WORKERS, active, find_agent, settings_of
 from .library import Library
 from .llm import ChatModel, ServiceUnavailable, UnusableAnswer, parse_objects
@@ -210,13 +210,25 @@ class Desk:
     def _calculate(self, task: str, before: str) -> Outcome:
         """The documents are read only when the request and the others' findings do not give every number."""
         lines, supported = self._sums(task, before)
-        if not supported and (sources := self.known(f"{self.request}\n{task}", 4)):
+        sources = "" if supported else self.known(f"{self.request}\n{task}", 4)
+        if sources:
             lines = self._sums(task, before, sources)[0]  # never the first try: its numbers were made up
-            if not lines:  # the answer may simply be written there
-                return self._search_own(task, before)
+            return self._put_into_words(task, before, "\n".join(lines))
         if not lines:
             return Outcome(self.words("Verilen bilgilerle bir hesap kuramadım.", "I could not set up a sum from this."))
         return Outcome("\n".join(lines))
+
+    def _put_into_words(self, task: str, before: str, sums: str) -> Outcome:
+        """The answer from the documents, with the sums below it. Without sums it may simply be written there."""
+        if not sums:
+            return self._search_own(task, before)
+        results = f"Worked out by code, so take it as it is:\n{sums}"
+        found = self._search_own(task, f"{before}\n\n{results}".strip())
+        # The model sometimes writes another number next to a right sum. Then the sum stands alone.
+        if audit(found.text, self.evidence(), len(self.sources), found.cites) or not repeats_result(found.text, sums):
+            return Outcome(sums)
+        text = re.sub(r"\s*\[[^\]\d]+\](?!\()", "", found.text)  # "[by code]" is no source that a reader can open
+        return Outcome(f"{text}\n\n{sums}", cites=found.cites)
 
     def _sums(self, task: str, before: str, sources: str = "") -> tuple[list[str], bool]:
         """The sums with their results, and whether all their inputs are known."""
