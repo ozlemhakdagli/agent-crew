@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .checks import audit, calculate, show_number, unsupported
+from .checks import TIMES_100, audit, calculate, loose_inputs, plain_thousands, repeats_result, show_number
 from .crew import CREW, WORKERS, active, find_agent, settings_of
 from .library import Library
 from .llm import ChatModel, ServiceUnavailable, UnusableAnswer, parse_objects
@@ -46,6 +46,7 @@ class Desk:
         self.request = request
         self.sources: list[Source] = []
         self._tools = tools
+        self._search_words: dict[str, str] = {}
         self._evidence = [request, date.today().isoformat()]
         self._work: dict[str, Callable[[str, str], Outcome]] = {
             "spyglass": self._search_papers,
@@ -80,7 +81,11 @@ class Desk:
     def audit(self, text: str, cites: bool) -> list[dict]:
         title = self.words("Sayılar ve kaynaklar denetleniyor", "Checking numbers and sources")
         with self.run.step("seal", title):
-            return [problem.both() for problem in audit(text, "\n".join(self._evidence), len(self.sources), cites)]
+            return [problem.both() for problem in audit(text, self.evidence(), len(self.sources), cites)]
+
+    def evidence(self) -> str:
+        """Everything that can support a number in this run."""
+        return "\n".join(self._evidence)
 
     def support(self, text: str) -> None:
         """Remember text that did not come from the model, so its numbers count as supported."""
@@ -118,7 +123,7 @@ class Desk:
         return Outcome(answer, cites=True)
 
     def _search_own(self, task: str, before: str) -> Outcome:
-        found = self._tools.library.search(f"{self.request} {task}", 4)
+        found = self._search(f"{self.request}\n{task}", 4)
         notes = self._notes()
         if not found and not notes:
             return Outcome(
@@ -133,6 +138,29 @@ class Desk:
         material += f"\n\nNotes in the memory:\n<data>{notes}</data>"
         return Outcome(self.ask("logbook", f"Do the task. {cite}", material), cites=bool(found))
 
+    def _search(self, request: str, limit: int) -> list[Source]:
+        """The search compares words, so a request in one language would miss a document in the other.
+
+        The model therefore names the search words in both. The request itself is only the way out when they find
+        nothing: its everyday words ("write", "the", "to") would pull in any document in the same language.
+        """
+        names = [item["name"] for item in self._tools.library.items()]
+        if not names:
+            return []
+        if request not in self._search_words:  # work that is sent back asks for the same again
+            ask = (
+                "Write search words for the request, to find the answer in the user's documents: the 3 to 6 most "
+                "telling words in Turkish and the same words in English, on one line. Answer only with the words."
+            )
+            try:
+                found = self.ask("logbook", ask, f"Request: {request}")[:300]
+                named = [name for name in names if name.lower() in request.lower()]  # the coordinator knows the names
+                self._search_words[request] = " ".join([found, *named])
+            except UnusableAnswer:
+                self._search_words[request] = ""
+        search = self._tools.library.search
+        return search(self._search_words[request], limit) or search(request, limit)
+
     def _notes(self) -> str:
         return "\n".join(f"- {note['text']}" for note in self.store.all("memory", 20))
 
@@ -143,7 +171,7 @@ class Desk:
         )
         notes = self._notes()
         self.support(notes)
-        facts = f"{self.known(f'{self.request} {task}')}\n\nNotes in the memory:\n{notes}"
+        facts = f"{self.known(f'{self.request}\n{task}')}\n\nNotes in the memory:\n{notes}"
         material = f"{self._material(task, before, facts)}\n\nUse only the facts the reader needs. Never put "
         material += "budgets, costs or internal notes into a text for other people unless the user asked for it."
         text = re.sub(r"^```\w*\n|\n```$", "", self.ask("quill", ask, material)).strip()
@@ -180,37 +208,67 @@ class Desk:
         return Outcome("\n".join([intro, *lines]), tasks)
 
     def _calculate(self, task: str, before: str) -> Outcome:
-        ask = (
-            "Set up the sums, do not work them out. Answer only with a JSON list of objects: "
-            '[{"label": "rent for 3 months", "expression": "3 * 1250", "unit": "TL"}]. In "expression" use only '
-            "numbers with a decimal point, + - * / and brackets. Write a percentage as a fraction: 20% is 0.20."
-        )
-        lines = []
-        for item in parse_objects(self.ask("divider", ask, self._material(task, before)))[:8]:
-            expression = str(item.get("expression") or "")
-            try:
-                if not re.search(r"\d\)*\s*[-+*/]", expression):
-                    continue  # a lone number is not a sum
-                result = show_number(calculate(expression), self.language)
-            except ValueError:
-                continue
-            unit = str(item.get("unit") or "").strip()
-            lines.append(f"- {item.get('label') or ''}: {expression} = **{result}**{' ' + unit if unit else ''}")
-            # A result is only as good as its inputs: made-up amounts stay unsupported and the audit names them.
-            inputs = re.sub(r"(?<![\d.])0?\.\d+", lambda share: show_number(float(share[0]) * 100, "en"), expression)
-            if not unsupported(inputs, "\n".join(self._evidence)):
-                self.support(f"{expression} {result}")
+        """The documents are read only when the request and the others' findings do not give every number."""
+        lines, supported = self._sums(task, before)
+        sources = "" if supported else self.known(f"{self.request}\n{task}", 4)
+        if sources:
+            lines = self._sums(task, before, sources)[0]  # never the first try: its numbers were made up
+            return self._put_into_words(task, before, "\n".join(lines))
         if not lines:
             return Outcome(self.words("Verilen bilgilerle bir hesap kuramadım.", "I could not set up a sum from this."))
         return Outcome("\n".join(lines))
+
+    def _put_into_words(self, task: str, before: str, sums: str) -> Outcome:
+        """The answer from the documents, with the sums below it. Without sums it may simply be written there."""
+        if not sums:
+            return self._search_own(task, before)
+        results = f"Worked out by code, so take it as it is:\n{sums}"
+        found = self._search_own(task, f"{before}\n\n{results}".strip())
+        # The model sometimes writes another number next to a right sum. Then the sum stands alone.
+        if audit(found.text, self.evidence(), len(self.sources), found.cites) or not repeats_result(found.text, sums):
+            return Outcome(sums)
+        text = re.sub(r"\s*\[[^\]\d]+\](?!\()", "", found.text)  # "[by code]" is no source that a reader can open
+        return Outcome(f"{text}\n\n{sums}", cites=found.cites)
+
+    def _sums(self, task: str, before: str, sources: str = "") -> tuple[list[str], bool]:
+        """The sums with their results, and whether all their inputs are known."""
+        ask = (
+            "Set up the sums, do not work them out. Answer only with a JSON list of objects: "
+            '[{"label": "rent for 3 months", "expression": "3 * 1250", "unit": "TL"}]. In "expression" use only '
+            "numbers with a decimal point, + - * / and brackets. Write a percentage as a fraction: 20% is 0.20. When "
+            "the answer itself is a percentage, multiply by 100. For the days between two dates subtract them, the "
+            'later one first: "2026-12-24 - 2026-11-30". Never guess a number: answer [] when one is missing. '
+            f"Today is {date.today()}."
+        )
+        lines, supported = [], True
+        for item in parse_objects(self.ask("divider", ask, self._material(task, before, sources)))[:8]:
+            expression = plain_thousands(str(item.get("expression") or ""), self.evidence(), self.language)
+            try:
+                if not re.search(r"\d\)*\s*[-+*/]", expression):
+                    continue  # a lone number is not a sum
+                value = calculate(expression)
+            except ValueError:
+                continue
+            unit = str(item.get("unit") or "").strip()
+            share = "/" in expression and abs(value) <= 1 and not TIMES_100.search(expression)
+            if share and re.match("%|percent|yüzde", unit.lower()):
+                expression, value = f"({expression}) * 100", value * 100  # the model left it as a fraction
+            result = show_number(value, self.language)
+            lines.append(f"- {item.get('label') or ''}: {expression} = **{result}**{' ' + unit if unit else ''}")
+            # A result is only as good as its inputs: made-up amounts stay unsupported and the audit names them.
+            if loose_inputs(expression, self.evidence()):
+                supported = False
+            else:
+                self.support(f"{expression} {result}")
+        return lines, supported and bool(lines)
 
     def document_names(self) -> str:
         """The newest documents by name, so that the coordinator knows what can be looked up."""
         return ", ".join(re.sub(r"\s+", " ", item["name"])[:60] for item in self._tools.library.items()[:10])
 
-    def known(self, query: str) -> str:
-        """What the user's documents say, as numbered sources."""
-        return self._numbered(self._tools.library.search(query, 3))
+    def known(self, request: str, limit: int = 3) -> str:
+        """What the user's documents say about it, as numbered sources."""
+        return self._numbered(self._search(request, limit))
 
     def situation(self) -> str:
         """What the coordinator knows: the date, open tasks, waiting decisions, memory and the last meeting."""

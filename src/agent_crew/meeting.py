@@ -86,7 +86,7 @@ class Meeting:
         agenda = agenda or [topic or desk.words("Açık işler", "Open work")]
         self._set(agenda=agenda)
         plan = f"{opening}\n\nAgenda:\n" + "\n".join(f"- {item}" for item in agenda)
-        if facts := desk.known(" ".join([topic, *agenda])):
+        if facts := desk.known("\n".join([topic, *agenda]).strip()):
             plan += f"\n\nFacts from the user's documents:\n<data>{facts}</data>"
             self._set(sources=desk.source_list())
         return plan

@@ -296,6 +296,137 @@ def test_a_percentage_may_be_written_as_a_fraction(page):
     assert "170.000" in reply["text"] and reply["warnings"] == []
 
 
+def test_a_percentage_as_the_answer_needs_no_support_for_the_hundred(page):
+    page.model.answers["Set up the sums"] = '[{"label": "Pay", "expression": "30 / 240 * 100", "unit": "%"}]'
+    reply = page.chat("30, 240'ın yüzde kaçı?", ("divider", "Hesapla"))["messages"][1]
+    assert "12,5" in reply["text"] and reply["warnings"] == []
+
+
+@pytest.mark.parametrize(
+    ("expression", "unit", "shown"),
+    [
+        ("30 / 240", "%", "(30 / 240) * 100 = **12,5** %"),
+        ("30 / 240", "yüzde", "(30 / 240) * 100 = **12,5** yüzde"),
+        ("30 / 240 * 100", "percent", "30 / 240 * 100 = **12,5** percent"),
+        ("30 / 240", "TL", "30 / 240 = **0,12** TL"),
+        ("(30 + 240) / 2", "%", "(30 + 240) / 2 = **135** %"),  # the average of two percentages
+        ("2 / 240 * 100", "%", ": 2 / 240 * 100 = **0,83** %"),  # a percentage already, though below one
+        ("100.0 * 2 / 240", "%", ": 100.0 * 2 / 240 = **0,83** %"),
+    ],
+)
+def test_a_share_is_turned_into_a_percentage_by_code(page, expression, unit, shown):
+    page.model.answers["Set up the sums"] = json.dumps([{"label": "Pay", "expression": expression, "unit": unit}])
+    reply = page.chat("30, 240'ın yüzde kaçı?", ("divider", "Hesapla"))["messages"][1]
+    assert shown in reply["text"] and reply["warnings"] == []
+
+
+def test_a_part_of_a_hundred_is_turned_into_a_percentage(page):
+    page.model.answers["Set up the sums"] = '[{"label": "Pay", "expression": "30 / 100", "unit": "%"}]'
+    reply = page.chat("100 kişiden 30'u yüzde kaç eder?", ("divider", "Hesapla"))["messages"][1]
+    assert "= **30** %" in reply["text"] and reply["warnings"] == []
+
+
+def test_a_made_up_hundred_is_flagged_when_it_is_an_amount(page):
+    page.model.answers["Set up the sums"] = '[{"label": "Pay", "expression": "100 / 4", "unit": "TL"}]'
+    reply = page.chat("Tente parasını 4 kişi bölüşürse ne düşer?", ("divider", "Hesapla"))["messages"][1]
+    assert "100" in reply["warnings"][0]["tr"]
+
+
+def test_the_analyst_takes_missing_numbers_from_the_documents(page):
+    page.client.post("/api/library?name=not.txt", content="Sera 240 metrekare, bahçe 960 metrekare.".encode())
+    page.model.answers["Set up the sums"] = ["[]", '[{"label": "Oran", "expression": "960 / 240", "unit": "kat"}]']
+    page.model.answers["Write search words"] = "sera bahçe greenhouse garden"
+    reply = page.chat("Bahçe seranın kaç katı?", ("divider", "Hesapla"))["messages"][1]  # no number in the request
+    assert "= **4** kat" in reply["text"] and reply["warnings"] == []
+    assert [source["title"] for source in reply["sources"]] == ["not.txt"]
+    first, second = page.model.asked("Set up the sums")
+    assert "240 metrekare" not in first and "240 metrekare" in second
+
+
+def test_a_sum_from_the_documents_is_put_into_words_with_its_source(page):
+    page.client.post("/api/library?name=not.txt", content="Sera 240 metrekare, bahçe 960 metrekare.".encode())
+    page.model.answers["Set up the sums"] = ["[]", '[{"label": "Oran", "expression": "960 / 240", "unit": "kat"}]']
+    page.model.answers["Write search words"] = "sera bahçe greenhouse garden"
+    page.model.answers["Do the task."] = "Bahçe 960 metrekaredir [1]. Seranın 4 katıdır [Worked out by code]."
+    reply = page.chat("Bahçe seranın kaç katı?", ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == "Bahçe 960 metrekaredir [1]. Seranın 4 katıdır.\n\n- Oran: 960 / 240 = **4** kat"
+    [material] = page.model.asked("Do the task.")
+    assert "240 metrekare" in material and "960 / 240 = **4** kat" in material
+
+
+@pytest.mark.parametrize("words", ["Bahçe seranın 14 katıdır [1].", "Bahçe 960 metrekaredir [1].", "Oran var [4]."])
+def test_words_that_do_not_agree_with_the_sum_are_left_out(page, words):
+    page.client.post("/api/library?name=not.txt", content="Sera 240 metrekare, bahçe 960 metrekare.".encode())
+    page.model.answers["Set up the sums"] = ["[]", '[{"label": "Oran", "expression": "960 / 240", "unit": "kat"}]']
+    page.model.answers["Write search words"] = "sera bahçe greenhouse garden"
+    page.model.answers["Do the task."] = words
+    reply = page.chat("Bahçe seranın kaç katı?", ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == "- Oran: 960 / 240 = **4** kat" and reply["warnings"] == []
+
+
+def test_made_up_amounts_are_replaced_by_those_in_the_documents(page):
+    page.client.post("/api/library?name=not.txt", content=b"Bir tente 4200 TL.")
+    page.model.answers["Set up the sums"] = [
+        '[{"label": "Tente", "expression": "2 * 5000", "unit": "TL"}]',
+        '[{"label": "Tente", "expression": "2 * 4200", "unit": "TL"}]',
+    ]
+    page.model.answers["Write search words"] = "tente awning"
+    reply = page.chat("2 tente kaça gelir?", ("divider", "Hesapla"))["messages"][1]
+    assert "8.400" in reply["text"] and reply["warnings"] == []
+
+
+def test_what_needs_no_sum_is_answered_from_the_documents(page):
+    page.client.post("/api/library?name=not.txt", content=b"Bir tente ve iki masa var.")
+    page.model.answers["Set up the sums"] = ['[{"label": "Tente", "expression": "2 * 5000", "unit": "TL"}]', "[]"]
+    page.model.answers["Write search words"] = "tente awning"
+    reply = page.chat("2 tente kaça gelir?", ("divider", "Hesapla"))["messages"][1]
+    assert reply["text"] == "Belgede böyle yazıyor [1]."  # and not the made-up 2 * 5000
+    assert reply["warnings"] == [] and len(page.model.asked("Write search words")) == 1
+
+
+def test_made_up_dates_are_replaced_by_those_in_the_documents(page):
+    page.client.post("/api/library?name=not.txt", content="Açılış 9 Mayıs 2027, kapanış 7 Haziran 2027.".encode())
+    made_up, right = (
+        json.dumps([{"label": "Süre", "expression": expression, "unit": "gün"}])
+        for expression in ("2027-05-04 - 2027-05-01", "2027-06-07 - 2027-05-09")
+    )
+    page.model.answers["Set up the sums"] = [made_up, right]
+    page.model.answers["Write search words"] = "açılış kapanış opening closing"
+    reply = page.chat("2027'de açılıştan kapanışa kaç gün var?", ("divider", "Hesapla"))["messages"][1]
+    assert "**29** gün" in reply["text"] and reply["warnings"] == []
+
+
+def test_the_documents_are_left_alone_when_the_request_has_the_numbers(page):
+    page.client.post("/api/library?name=not.txt", content=b"Bir tente 4200 TL.")
+    page.model.answers["Set up the sums"] = '[{"label": "Tente", "expression": "2 * 5000", "unit": "TL"}]'
+    reply = page.chat("Tanesi 5000 TL'den 2 tente?", ("divider", "Hesapla"))["messages"][1]
+    assert reply["sources"] == [] and page.model.asked("Write search words") == []
+
+
+@pytest.mark.parametrize(
+    ("request_text", "expression", "shown"),
+    [
+        ("Aylık 1.850 TL yılda ne tutar?", "1.850 * 12", "1850 * 12 = **22.200** TL"),
+        ("Litresi 43,275 TL, 40 litre ne tutar?", "43.275 * 40", "43.275 * 40 = **1.731** TL"),
+        ("2 litre, 0,125 litrelik kaç bardak eder?", "2 / 0.125", "2 / 0.125 = **16** TL"),
+        ("1.500 TL'ye yüzde 20 KDV eklenirse?", "1500 * 1.20", "1500 * 1.20 = **1.800** TL"),
+        ("12.400 TL'ye yüzde 18 indirim?", "12400 * 0.82", "12400 * 0.82 = **10.168** TL"),
+    ],
+)
+def test_everyday_sums_are_right_and_raise_no_warning(page, request_text, expression, shown):
+    page.model.answers["Set up the sums"] = json.dumps([{"label": "x", "expression": expression, "unit": "TL"}])
+    reply = page.chat(request_text, ("divider", "Hesapla"))["messages"][1]
+    assert shown in reply["text"] and reply["warnings"] == []
+
+
+def test_the_months_of_a_year_need_no_support(page):
+    page.client.post("/api/library?name=not.txt", content=b"Bir tente 4200 TL.")
+    page.model.answers["Set up the sums"] = '[{"label": "Yıllık", "expression": "1850 * 12", "unit": "TL"}]'
+    reply = page.chat("Aylık 1.850 TL yılda ne tutar?", ("divider", "Hesapla"))["messages"][1]
+    assert "22.200" in reply["text"]
+    assert (reply["warnings"], reply["sources"]) == ([], [])
+
+
 def test_a_lone_number_is_not_a_sum(page):
     page.model.answers["Set up the sums"] = '[{"label": "Tente", "expression": "5000", "unit": "TL"}]'
     assert "kuramadım" in page.chat("2 tente kaça gelir?", ("divider", "Hesapla"))["messages"][1]["text"]
@@ -505,3 +636,64 @@ def test_chats_are_never_sent_to_a_tracing_service(page, monkeypatch):
     page.chat("x")
     get_env_var.cache_clear()
     assert seen == [False]
+
+
+def test_the_archivist_finds_a_document_in_the_other_language(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.model.answers["Write search words"] = "sera alanı greenhouse area"
+    reply = page.chat("How big is the greenhouse?", ("logbook", "Look it up"))["messages"][1]
+    assert [source["title"] for source in reply["sources"]] == ["not.txt"]
+
+
+def test_the_archivist_still_searches_when_the_search_words_are_unusable(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.model.answers["Write search words"] = ""
+    reply = page.chat("Sera alanı nedir?", ("logbook", "Bak"))["messages"][1]
+    assert [source["title"] for source in reply["sources"]] == ["not.txt"]
+
+
+def test_no_search_words_are_asked_for_without_documents(page):
+    page.chat("Sera alanı nedir?", ("logbook", "Bak"))
+    assert page.model.asked("Write search words") == []
+
+
+def test_the_writer_finds_a_document_in_the_other_language(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.model.answers["Write search words"] = "sera alanı greenhouse area"
+    page.chat("Write about the greenhouse", ("quill", "Write it"))
+    assert "240 metrekare" in page.model.asked("Write the requested text")[0]
+
+
+def test_a_meeting_finds_a_document_in_the_other_language(page):
+    page.client.post("/api/library?name=not.txt", content=b"The greenhouse covers 240 square metres.")
+    page.model.answers["Write search words"] = "sera alanı greenhouse area"
+    meeting = hold_meeting(page, topic="Sera", members=["divider", "lens"])
+    assert [source["title"] for source in meeting["sources"]] == ["not.txt"]
+
+
+def test_a_document_named_in_the_task_is_searched_first(page):
+    for number in range(5):
+        page.client.post(f"/api/library?name=other{number}.txt", content=b"The meeting date and the next meeting.")
+    page.client.post("/api/library?name=Lease.txt", content=b"Signed on 4 May, renewed on 9 May.")
+    page.model.answers["Write search words"] = "meeting date next"
+    page.chat("Ne zaman imzalandı?", ("logbook", "Find the day in lease.txt"))
+    assert "Signed on 4 May" in page.model.asked("Do the task.")[0]
+
+
+def test_work_sent_back_does_not_ask_for_the_same_search_words_again(page):
+    page.client.post("/api/library?name=not.txt", content="Seranın alanı 240 metrekare.".encode())
+    page.model.answers["Check the work against"] = '{"verdict": "redo", "note": "Kısa yaz."}'
+    page.chat("Sera duyurusu yaz", ("quill", "Yaz"))
+    assert len(page.model.asked("Write the requested text")) == 2
+    assert len(page.model.asked("Write search words")) == 1
+
+
+def test_everyday_words_of_the_request_do_not_push_the_right_document_away(page):
+    for number in range(4):
+        page.client.post(
+            f"/api/library?name=other{number}.txt", content=b"Write to the team about the plan and the move."
+        )
+    page.client.post("/api/library?name=not.txt", content=b"Sunucu Helsinki'ye gidiyor.")
+    page.model.answers["Write search words"] = "sunucu server"
+    reply = page.chat("Write to the team about the move", ("logbook", "Look it up"))["messages"][1]
+    assert [source["title"] for source in reply["sources"]] == ["not.txt"]
