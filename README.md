@@ -144,10 +144,25 @@ The auditor was measured on the crew's answers to the first 30 questions. Code m
 
 Run it with `python -m agent_crew.evaluate_answers`, and add `one` or `all` for the other two columns. It also saves every answer, because code can find a fact but cannot judge a sentence.
 
+### Do the cited papers say it?
+
+The researcher answered ten questions in Turkish and English with papers from OpenAlex. A larger AI model, not a person, then compared every sentence that has a source number with the abstract of that source:
+
+| Sentences with a source | 85 |
+| :--- | :--- |
+| The abstract says it | 78 |
+| Says more than the abstract, or leaves out a condition | 5 |
+| Wrong | 2 |
+
+Two more questions were about things that do not exist. Both times the answer was that the papers do not say it.
+
+So open the source before you use a sentence; its link is below the answer. The crew cannot find these errors by itself: in a test, the model noticed sentences that were turned round on purpose, but none of its own mistakes.
+
 ## Limitations
 
 - Small models write weak text and repeat each other in meetings. Read the results, not only the summary.
 - The crew cannot see news, weather or prices. It searches only your documents and academic papers.
+- The researcher reads the abstracts of papers, not the whole text.
 - The auditor finds a number that the material never mentions. It does not notice a number from the material in the wrong place, a wrong single digit outside a date like 2027-02-05, or a wrong sentence without numbers.
 - One person, one computer: there is no login.
 
