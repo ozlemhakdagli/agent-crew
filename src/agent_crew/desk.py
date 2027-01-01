@@ -7,7 +7,17 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .checks import TIMES_100, audit, calculate, loose_inputs, plain_thousands, repeats_result, show_number
+from .checks import (
+    CITATION,
+    TIMES_100,
+    audit,
+    calculate,
+    cited,
+    loose_inputs,
+    plain_thousands,
+    repeats_result,
+    show_number,
+)
 from .crew import CREW, WORKERS, active, find_agent, settings_of
 from .library import Library
 from .llm import ChatModel, ServiceUnavailable, UnusableAnswer, parse_objects
@@ -91,15 +101,38 @@ class Desk:
         """Remember text that did not come from the model, so its numbers count as supported."""
         self._evidence.append(text)
 
+    def _number(self, source: Source) -> int:
+        """A source keeps one number for the whole run, whoever found it."""
+        for place, known in enumerate(self.sources):
+            if known.url == source.url:
+                self.sources[place] = source if source.text else known
+                return place + 1
+        self.sources.append(source)
+        return len(self.sources)
+
     def _numbered(self, found: list[Source]) -> str:
-        """Sources keep one number for the whole run, whoever found them."""
         lines = []
         for source in found:
             if source not in self.sources:
-                self.sources.append(source)
                 self.support(f"{source.title} {source.year or ''} {source.text}")
-            lines.append(f"[{self.sources.index(source) + 1}] {source.title} ({source.year or '-'})\n{source.text}")
+            lines.append(f"[{self._number(source)}] {source.title} ({source.year or '-'})\n{source.text}")
         return "\n\n".join(lines)
+
+    def recall(self, message: dict) -> str:
+        """An earlier answer of the crew, with its source numbers turned into the ones of this run."""
+        text = message["text"]
+        numbers = {
+            item["number"]: self._number(Source(item["url"], item["title"], item["year"], ""))
+            for item in message.get("sources", [])
+        }
+        if message.get("warnings") == []:  # the model wrote it, so its numbers count only after a clean audit
+            self.support(text)
+
+        def renumber(match: re.Match) -> str:
+            known = [str(numbers[int(number)]) for number in match[2].split(",") if int(number) in numbers]
+            return f"{match[1]}[{', '.join(known)}]" if known else ""
+
+        return re.sub(rf"(\s*){CITATION.pattern}", renumber, text)
 
     def _material(self, task: str, before: str, sources: str = "") -> str:
         parts = [f"Request of the user: {self.request}", f"Your task: {task}"]
@@ -290,8 +323,11 @@ class Desk:
                 self.support(last["summary"])
         return f"<data>{'\n\n'.join(parts)}</data>"
 
-    def source_list(self) -> list[dict]:
+    def source_list(self, text: str = "") -> list[dict]:
+        """What was read in this run, and the sources of earlier answers that the text still names."""
+        named = cited(text)
         return [
             {"number": number, "url": source.url, "title": source.title, "year": source.year}
             for number, source in enumerate(self.sources, 1)
+            if source.text or number in named
         ]

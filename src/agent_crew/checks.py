@@ -116,12 +116,17 @@ def repeats_result(text: str, sums: str) -> bool:
     return any(_forms(number) & named for number in re.findall(rf"= \*\*-?({NUMBER.pattern})\*\*", sums))
 
 
+def cited(text: str) -> set[int]:
+    """The source numbers that the text names."""
+    return {int(number) for group in CITATION.findall(text) for number in group.split(",")}
+
+
 def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Message]:
     problems = []
-    cited = [int(number) for group in CITATION.findall(text) for number in group.split(",")]
-    if unknown := sorted({number for number in cited if not 1 <= number <= sources}):
+    named = cited(text)
+    if unknown := sorted(number for number in named if not 1 <= number <= sources):
         problems.append(Message("unknown_source", numbers=", ".join(map(str, unknown))))
-    if cites and sources and not cited:
+    if cites and sources and not named:
         problems.append(Message("uncited"))
     body = LIST_NUMBER.sub("", CITATION.sub("", text))  # list numbers are not claims
     loose = unsupported(body, evidence)
