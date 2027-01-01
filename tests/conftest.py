@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from agent_crew.settings import Settings
 from agent_crew.sources import Source
+from agent_crew.store import Store
 from agent_crew.web import create_app
 
 PAPER = Source("https://example.org/a", "Drip irrigation", 2024, "Drip irrigation saved 32 percent of the water.")
@@ -94,4 +95,11 @@ def page(tmp_path):
     page = Page(tmp_path)
     yield page
     page.model.gate.set()
-    page.app.state.services.runner.close()
+    page.app.state.services.close()
+
+
+@pytest.fixture
+def store(tmp_path):
+    store = Store(tmp_path / "crew.db")
+    yield store
+    store.close()

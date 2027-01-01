@@ -24,6 +24,7 @@ agent_crew = ["static/*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+filterwarnings = ["error::ResourceWarning", "error::pytest.PytestUnraisableExceptionWarning"]  # everything gets closed
 
 [tool.ruff]
 line-length = 120

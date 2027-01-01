@@ -3,19 +3,14 @@
 from io import BytesIO
 
 import pytest
-from conftest import FakeModel
-from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
 from agent_crew.settings import Settings, load_settings
-from agent_crew.web import create_app
 
 
 @pytest.fixture
-def client(tmp_path):
-    return TestClient(
-        create_app(Settings(data_dir=tmp_path), FakeModel(), lambda query: []), base_url="http://localhost"
-    )
+def client(page):
+    return page.client
 
 
 @pytest.mark.parametrize("site", ["cross-site", "same-site"])

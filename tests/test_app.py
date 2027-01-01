@@ -1,18 +1,15 @@
 import json
 import re
+import sqlite3
 from io import BytesIO
 
 import pytest
-from conftest import FakeModel
+from conftest import Page
 from docx import Document
-from fastapi.testclient import TestClient
 from langsmith.utils import get_env_var, tracing_is_enabled
 
 from agent_crew.crew import CREW, find_agent
 from agent_crew.export import minutes_file
-from agent_crew.settings import Settings
-from agent_crew.store import Store
-from agent_crew.web import create_app
 
 
 def test_coordinator_answers_small_talk_alone(page):
@@ -211,16 +208,22 @@ def test_crew_shows_the_work_of_the_week(page):
     page.call("PUT", "/crew/ghost", 404, active=True, note="")
 
 
-def test_work_cut_by_a_restart_says_so(tmp_path):
-    store = Store(tmp_path / "crew.db")
+def test_the_end_of_the_app_closes_the_database(page):
+    with page.client:  # the app begins and ends as it does under the server
+        page.chat("Selam")
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        page.app.state.services.store.all("chat")
+
+
+def test_work_cut_by_a_restart_says_so(store, tmp_path):
     chat = store.add("chat", title="x", updated="", messages=[{"role": "user", "text": "x", "at": ""}])
     for subject in (chat["id"], "a deleted chat"):
         store.add("run", kind="chat", subject=subject, title="x", state="running", steps=[], error=None)
     meeting = store.add("meeting", title="x", state="running", error=None)
     earlier = {"text": "Eski sonuç", "warnings": []}
     store.add("task", title="x", due="", owner="quill", state="running", result=earlier)
-    app = create_app(Settings(data_dir=tmp_path), FakeModel(), lambda query: [])
-    client = TestClient(app, base_url="http://localhost")
+    page = Page(tmp_path)
+    client = page.client
 
     assert {run["state"] for run in client.get("/api/runs").json()} == {"failed"}
     assert "yarıda kaldı" in client.get(f"/api/chats/{chat['id']}").json()["messages"][-1]["error"]["tr"]
@@ -229,6 +232,7 @@ def test_work_cut_by_a_restart_says_so(tmp_path):
     task = client.get("/api/tasks").json()[0]
     assert task["state"] == "open" and task["result"]["text"] == "Eski sonuç"
     assert "yarıda kaldı" in task["result"]["error"]["tr"]
+    page.app.state.services.close()
 
 
 @pytest.mark.parametrize("kind", ["chats", "meetings", "tasks", "library", "memory"])
