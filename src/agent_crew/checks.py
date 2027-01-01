@@ -199,6 +199,8 @@ def audit(text: str, evidence: str, sources: int, cites: bool = True) -> list[Me
 
 def _move(match: re.Match) -> str:
     """The date so many days, weeks, months or years away. In a shorter month it is the last day."""
+    if re.search(r"[-+*/]\s*$", match.string[: match.start()]):
+        raise ValueError("a - b + 2 weeks does not move b")
     start, count = date.fromisoformat(match[1]), int(match[2] + match[3])
     months, days = (part * count for part in UNITS[match[4]])
     year, month = divmod(start.year * 12 + start.month - 1 + months, 12)

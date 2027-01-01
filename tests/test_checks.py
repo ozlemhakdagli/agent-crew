@@ -68,6 +68,8 @@ def test_a_date_some_time_before_or_after_another_is_found_by_code(text, day):
         "2026-12-24 + 9999 years",
         "9999-12-24 + 2 weeks",
         "2026-12-24 + 2 weeks * 2",
+        "2027-06-30 - 2027-01-20 - 2 weeks",  # not the days since two weeks before January 20
+        "2027-06-30 - 2027-01-20 + 3 hafta",
     ],
 )
 def test_what_makes_no_sense_with_dates_is_refused(text):
